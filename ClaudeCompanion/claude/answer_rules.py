@@ -23,7 +23,9 @@ BANNED = [
 ]
 PROFIT = r'\bprofit'
 FLIPS = r'\bflip'
-PCT = r'\d(\.\d+)?\s*(%|percent\b)|\b(\d+|one|two|three|a) in (\d|ten|five|four|three|two)'
+# a share of health or mana ("at 40% health": a boss phase, #186) is not a rate
+PCT = (r"\d(\.\d+)?\s*(%|percent\b)(?!\s*(of\s+)?((his|her|its|their|the|your|boss|boss's|max|maximum)\s+){0,3}(health|hp|mana|life)\b)"
+       r'|\b(\d+|one|two|three|a) in (\d|ten|five|four|three|two)')
 SAMPLE = r'\d[\d,]*\s*(corpses|kills|looted)|\bn\s*=\s*\d|\bclassic\b|\bunknown\b'
 GPH_NUM = (r'\d[\d,.]*\s*k?\s*(g|gold)\s*(/|per|an|a|each|every)\s*(h|hr|hour)\b'
            r'|\d[\d,.]*\s*k?\s*(g|gold)\s*hourly\b|\d[\d,.]*\s*k\s*/\s*(h|hr|hour)\b')

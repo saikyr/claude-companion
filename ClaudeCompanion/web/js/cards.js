@@ -212,6 +212,30 @@
     return `<p class="meta dim">The cards Claude wrote on this computer haven't reached your other computers yet (${esc(r.error || 'not sent')}); the app tries again at the next sync.</p>`;
   }
 
+  // Has Claude caught up with your last save? (#187) Only for cards a coach writes online (the stored list names its
+  // writer): the coaching project's hourly card refresh reads each save's changes and marks the newest one it
+  // handled (cc.claude.seen). A save waiting past two hours means that refresh isn't running: say so, never hide it.
+  const LATE = 2 * 3600;
+  function seenLine() {
+    let online = null, seen = null;
+    try { online = JSON.parse(synced(SYNC_CARDS) || 'null'); } catch (e) { /* unreadable: no line */ }
+    try { seen = JSON.parse(synced('cc.claude.seen') || 'null'); } catch (e) { /* unreadable: never seen */ }
+    if (!online || typeof online.writer !== 'string') return '';
+    const st = (CC.sync && CC.sync.state) || {}, sent = Number(st.wakeSent) || 0, sentAt = Number(st.wakeSentAt) || sent;
+    const seenT = seen && Number(seen.t) || 0, seenAt = seen && Date.parse(seen.at || '') / 1000 || 0;
+    const at = (t) => A.fmtTime(t);
+    // still to read: a save newer than the newest Claude caught up with, or one this computer sent after Claude
+    // caught up (a save from a computer that synced late is older in game but newer to Claude; 10 minutes for clocks)
+    if (sent && (seenT < sent || (seenAt && sentAt > seenAt + 600))) {
+      const late = Date.now() / 1000 - sentAt > LATE;
+      return late
+        ? `<p class="meta neg">Claude hasn't caught up with your save from ${esc(at(sent))} yet${seenT ? ` (last caught up with your save from ${esc(at(seenT))})` : ''}. The coaching project's hourly card refresh should have run by now: ask Claude there to check it.</p>`
+        : `<p class="meta dim">Claude catches up with your save from ${esc(at(sent))} at its next hourly card refresh.</p>`;
+    }
+    if (seenT) return `<p class="meta dim">Claude caught up with your saves ${esc(A.ago(Date.parse(seen.at || '') / 1000 || seenT))}.</p>`;
+    return '';
+  }
+
   // ------------------------------------------------------------ one card
   const ago = (iso) => { const t = secs(iso); return t ? A.ago(t) : ''; };
   function grinds(name) {
@@ -278,7 +302,7 @@
     if (arr(c.facts).length) body += `<dl class="facts">${arr(c.facts).map((f) => `<div><dt>${esc(f.label)}</dt><dd>${esc(f.value)}${f.note ? `<span class="sub">${esc(f.note)}</span>` : ''}${stale[f.label] ? `<span class="sub need">Changed since Claude wrote it: ${esc(stale[f.label].msg || '')}</span>` : ''}</dd></div>`).join('')}</dl>`;
     if (arr(c.items).length) body += `<div class="list citems">${arr(c.items).map(itemRow).join('')}</div>`;
     body += trackLine(c);
-    if (steps.length) body += `<ol class="steps">${steps.map((s, i) => { const x = now[i]; return `<li class="${x.done ? 'done' : ''}"><label><input type="checkbox" data-cstep="${esc(c.id)}" data-i="${i}"${x.done ? ' checked' : ''}${st === 'open' ? '' : ' disabled'}><span class="stx">${esc(s)}</span>${x.done && BY[x.by] ? ' ' + BY[x.by] : ''}</label>${x.check && !x.done && !un.has(x.key) ? `<div class="sub chk">Ticks itself when ${esc(checkWords(x.check))}</div>` : ''}</li>`; }).join('')}</ol>`;
+    if (steps.length) body += `<ol class="steps">${steps.map((s, i) => { const x = now[i]; return `<li class="${x.done ? 'done' : x.conflict ? 'conflict' : ''}"><label><input type="checkbox" data-cstep="${esc(c.id)}" data-i="${i}"${x.done || x.conflict === 'you' ? ' checked' : ''}${st === 'open' ? '' : ' disabled'}><span class="stx">${esc(s)}</span>${x.done && BY[x.by] ? ' ' + BY[x.by] : ''}</label>${x.conflict ? `<div class="sub need">${x.conflict === 'you' ? 'You ticked it' : 'Claude marked it done'}, but your last save says not yet: it ticks itself when ${esc(checkWords(x.check))}</div>` : x.check && !x.done && !un.has(x.key) ? `<div class="sub chk">Ticks itself when ${esc(checkWords(x.check))}</div>` : ''}</li>`; }).join('')}</ol>`;
     if (c.body) body += `<div class="cbody">${para(c.body)}</div>`;
     if (arr(c.sources).length) body += `<div class="csrc">Sources: ${arr(c.sources).map(link).join(' · ')}</div>`;
     return full
@@ -292,7 +316,7 @@
     const all = visible();
     let h = '';
     if (S.error) h += `<div class="empty bad">${esc(S.error)}</div>`;
-    h += sentLine();
+    h += sentLine() + seenLine();
     if (!all.length) return h + '<div class="empty">Nothing from Claude yet. When Claude suggests a farm, a flip, a quest route or a gear change, it lands here as a card you can tick off, finish or dismiss.</div>';
     const openList = all.filter((c) => standing(c) === 'open'), closed = all.filter((c) => standing(c) !== 'open');
     const kinds = {};
@@ -374,7 +398,8 @@
       return Object.assign({ id: c.id, title: c.title, standing: st, place: places.get(c.id) || null },
         c.group ? { group: c.group } : {}, Number.isFinite(c.order) ? { order: c.order } : {},
         st !== 'open' ? { closedBy: st === 'finished' ? 'app' : st === 'expired' ? 'expiry' : st === 'withdrawn' || (st === 'done' && rec.state !== 'done') ? 'claude' : 'you' } : {},
-        { version: version(c), steps: stepsNow(c).map((x, i) => Object.assign({ i, done: x.done, by: x.by }, x.check ? { check: x.check, met: x.met } : {})) });
+        { version: version(c), steps: stepsNow(c).map((x, i) => Object.assign({ i, text: arr(c.steps)[i], done: x.done, by: x.by }, x.check ? { check: x.check, met: x.met } : {},
+          x.conflict ? { conflict: x.conflict } : {})) });
     });
   }
   CC.cards = { overview, snapshot, open: () => open().map((c) => Object.assign({}, c)) };

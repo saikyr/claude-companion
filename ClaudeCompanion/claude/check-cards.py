@@ -5,7 +5,8 @@
 # only from flips, risk on farm cards, no banned tips), then each game.drop:<item>:<npc> fact against the pack
 # this install has (game.py, the same rows and labels as the database's game.drop_rates). Online, Postgres runs
 # the same rules and also compares every other fact's number with its src (private.claude_put_setting refuses
-# a list that fails).
+# a list that fails). The top level may also carry the online write's base, writer, background, take and seen
+# (CLAUDE.md, "Writing"); this file checks the cards.
 #   python3 tools/check-cards.py path/to/cards.json      -> "ok, N cards" or the problems, exit 1
 import json, os, re, sys
 from decimal import Decimal
@@ -99,6 +100,16 @@ def check(d):
                 if isinstance(f, dict) and re.fullmatch(r'game\.drop:\d{1,9}:\d{1,12}', str(f.get('src') or '')):
                     m = drop_problem(f)
                     if m: bad.append(f'{at}: [value] fact "{f.get("label")}": {m}')
+    # one open card per place (#187): two open cards with the same order in one plan (or both without a plan)
+    seen_slot = {}
+    for c in d['cards']:
+        if not isinstance(c, dict) or c.get('status', 'open') != 'open' or not (is_int(c.get('order')) and 0 <= c['order'] <= 9999): continue
+        g = c['group'] if isinstance(c.get('group'), str) else ''
+        k = (g, c['order'])
+        if k in seen_slot:
+            where = ' (no plan)' if g == '' else f' of plan "{g}"'
+            bad.append(f'card {c.get("id")}: [slot] order {c["order"]}{where} is taken by card {seen_slot[k]}: one open card per place (mark one done or withdrawn, or give it another order)')
+        else: seen_slot[k] = c.get('id')
     return bad
 
 
