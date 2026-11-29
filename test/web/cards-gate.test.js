@@ -128,6 +128,9 @@ const CASES = [
   ['an AH price from an item search read per item (#170)', { id: 'ah-new-search', title: 'Dawn Armor price', facts: [{ label: 'Pattern on your AH', value: '76g', src: 'ah:252892@1795369400#min' }] }, [], []],
   ['an AH price src without the scan time', { id: 'ah-fmt', title: 'Destiny price', facts: [{ label: 'Destiny on your AH', value: '235g', src: 'ah:647#min' }] }, ['src'], []],
   ['an AH price src with a leading zero', { id: 'ah-zero', title: 'Destiny price', facts: [{ label: 'Destiny on your AH', value: '235g', src: 'ah:0647@1795369186#min' }] }, ['src'], []],
+  // #186: a boss phase at a share of health is not a drop rate
+  ['a boss phase at a share of health', { id: 'phase', title: 'Lord Valthalak', steps: ['He switches weapons at 40 percent health.', 'Shadow bolts start below 15% of his max health.'] }, [], []],
+  ['a rate next to a health phase', { id: 'phase-rate', title: 'Lord Valthalak', steps: ['At 40% health he drops 36% of the time.'] }, ['rate'], []],
   ['profit with only flips#sold', { id: 'sold', title: 'Flip profit', facts: [{ label: 'Sold', value: '90g', src: 'flips#sold' }] }, ['profit'], []],
 ];
 // chat lines: [text, rules]
@@ -146,6 +149,8 @@ const CHAT = [
   ['Soloing it is easy.', ['duo']],
   ['Type `/run ReloadUI()` to fix it.', ['banned']],
   ['Your measured gph there was 30g per hour (app, 1.2 hours).', []],
+  ['Valthalak switches weapons at 40% health.', []],
+  ['Use a mana potion at 20 percent mana.', []],
 ];
 
 CASES.splice(0, CASES.length, ...live(CASES)); CHAT.splice(0, CHAT.length, ...live(CHAT));
