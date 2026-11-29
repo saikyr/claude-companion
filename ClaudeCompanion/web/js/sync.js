@@ -169,7 +169,8 @@
   // io: { fetch, loadState(), saveState(s), loadCache(), saveCache(c), now(), device: {name, os}, log }
   // settings only Claude writes (private.claude_put_setting): a computer takes them and never sends them,
   // so a stale copy in a browser can't overwrite newer cards (#107). The database ignores them too.
-  const CLAUDE_ONLY = /^cc\.claude\.cards$/;
+  // cc.claude.seen: the newest save Claude has caught up with (private.claude_seen, #187)
+  const CLAUDE_ONLY = /^cc\.claude\.(cards|seen)$/;
   function client(io) {
     const rpc = async (fn, args) => {
       const r = await io.fetch(`${CONFIG.url}/rest/v1/rpc/${fn}`, {
@@ -372,6 +373,8 @@
       if (w) {
         const t = Math.round(digest.t);
         await rpc('cc_push', { p_key: state.key, p_records: [{ id: `claude_wake|${digest.name}|${t}`, char: '*', kind: 'claude_wake', t, data: w, mutable: false }] });
+        // the newest save this computer told Claude about (js/cards.js: has Claude caught up with it? #187)
+        if (!(state.wakeSent > t)) state.wakeSent = t;
       }
       state.wake[digest.name] = digest; await io.saveState(state);
       return w;

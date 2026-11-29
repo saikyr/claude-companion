@@ -37,6 +37,12 @@ function sqlBackend() {
   psql(db, fs.readFileSync(path.join(__dirname, 'prelude.sql'), 'utf8'));
   const dir = path.join(ROOT, 'supabase', 'migrations');
   for (const f of fs.readdirSync(dir).filter((f) => f.endsWith('.sql')).sort()) psql(db, fs.readFileSync(path.join(dir, f), 'utf8'));
+  // tests write cards as one writer from the list as it is now (#187): test_cards(<account>, <cards.json text>) adds the
+  // stored version as "base" and "writer": "test" when the text has none
+  psql(db, `create function public.test_cards(p_account uuid, p_value text) returns text language sql as $f$
+    select case when jsonb_typeof(p_value::jsonb) = 'object' then (jsonb_build_object('writer', 'test', 'base',
+      (select r.seq from public.records r where r.id = 'setting|cc.claude.cards'
+          and r.account_id = (select coalesce(a.merged_into, a.id) from public.accounts a where a.id = p_account))) || p_value::jsonb)::text else p_value end $f$;`);
   let down = false, ip = '203.0.113.7';
   const TYPES = { p_records: 'jsonb', p_after: 'bigint', p_limit: 'int' };
   // one API call, as the anon role, with the headers Supabase passes on

@@ -46,11 +46,18 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
     if (u.pathname === '/api/cards-state' && post) { state = route.request().postData(); posts.push(JSON.parse(state)); return route.fulfill({ contentType: 'application/json', body: '{"ok":true}' }); }
     if (u.pathname === '/api/cards-state') return state ? route.fulfill({ contentType: 'application/json', body: state }) : route.fulfill({ status: 204, body: '' });
     if (u.pathname === '/api/snapshot' && post) { snapshot = JSON.parse(route.request().postData()); return route.fulfill({ contentType: 'application/json', body: '{"ok":true}' }); }
+    // #187: this computer told Claude about a save 3 hours ago, and Claude last caught up with one 5 hours ago
+    if (u.pathname === '/api/sync' && !post) return route.fulfill({ contentType: 'application/json', body: JSON.stringify({ key: 'k'.repeat(40), wakeSent: now - 3 * 3600 }) });
     if (u.pathname.startsWith('/api/')) return route.fulfill({ contentType: 'application/json', body: '{}' });
     const f = path.join(WEB, decodeURIComponent(u.pathname === '/' ? '/index.html' : u.pathname));
     if (!f.startsWith(WEB) || !fs.existsSync(f)) return route.fulfill({ status: 404, body: '' });
     route.fulfill({ contentType: TYPES[path.extname(f)] || 'application/octet-stream', body: fs.readFileSync(f) });
   });
+  // the account's cards come from a coach online (the stored list names its writer), and what it caught up with
+  await page.addInitScript((t) => {
+    localStorage.setItem('cc.claude.cards', JSON.stringify({ schema: 1, writer: 'Coaching thread', cards: [] }));
+    localStorage.setItem('cc.claude.seen', JSON.stringify({ t, at: new Date(t * 1000).toISOString(), by: 'Hourly card refresh' }));
+  }, now - 5 * 3600);
   await page.goto('http://cc.test/#claude');
   await page.waitForSelector('[data-tab="claude"]', { timeout: 60000 });
   await page.click('[data-tab="claude"]');
@@ -91,7 +98,9 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
   await page.click('main [data-cstep="v2"][data-i="2"]');
   await page.waitForTimeout(300);
   s = await steps('v2');
-  check(s[2].on && !/done in game|ticked by Claude/.test(s[2].t) && JSON.stringify(rec('v2').steps) === '[2]', 'your own tick, no tag');
+  // #187: a rep step the save says isn't met: your tick shows (you can untick it), but the step isn't done, and the card says why
+  check(s[2].on && !(await page.$eval('main [data-cstep="v2"][data-i="2"]', (e) => e.closest('li').classList.contains('done'))) && /You ticked it, but your last save says not yet/.test(s[2].t) && JSON.stringify(rec('v2').steps) === '[2]',
+    `your tick on a step your save says isn't done: kept, shown as not yet (${s[2].t})`);
 
   // ---- the finished card, restored, stays open
   await page.click('main [data-cview="closed"]');
@@ -108,8 +117,16 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
   await page.waitForTimeout(1500);
   const sc = ((snapshot || {}).cards || []).find((c) => c.id === 'v2');
   check(sc && sc.group === 'Virtuous plan' && sc.order === 20 && sc.place === 'next' && sc.standing === 'open', `snapshot cards[]: place, plan, order (${JSON.stringify(sc)})`);
-  check(sc && JSON.stringify(sc.steps.map((x) => [x.done, x.by])) === '[[false,null],[true,"claude"],[true,"you"]]' && sc.steps[0].check === 'quest:5089' && sc.steps[0].met === true,
-    'snapshot cards[]: each step, who ticked it, its check and whether it passes');
+  check(sc && JSON.stringify(sc.steps.map((x) => [x.done, x.by])) === '[[false,null],[true,"claude"],[false,null]]' && sc.steps[0].check === 'quest:5089' && sc.steps[0].met === true
+    && sc.steps[2].conflict === 'you' && sc.steps[1].text === 'Ask Claude',
+    'snapshot cards[]: each step, its text, who ticked it, its check, whether it passes, and a tick the save contradicts');
+
+  // #187: a save Claude hasn't caught up with for more than 2 hours is said plainly
+  await page.click('main [data-cview="open"]');
+  await page.waitForTimeout(300);
+  const late = await page.$eval('main', (m) => m.innerText);
+  check(/Claude hasn't caught up with your save from .* yet \(last caught up with your save from .*\)\. The coaching project's hourly card refresh should have run by now/.test(late),
+    'a save waiting more than 2 hours: the From Claude tab says Claude hasn\'t caught up, and why');
 
   if (shots) { await page.click('main [data-cview="open"]'); await page.screenshot({ path: path.join(shots, 'cards.png'), fullPage: true }); }
   check(!errors.length, 'no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));

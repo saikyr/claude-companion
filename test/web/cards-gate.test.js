@@ -209,7 +209,7 @@ function pyRules(card) {
     }
 
     // the gate on the write: a failing list is refused whole, a passing one is written
-    const put = (cards) => { try { B.query(`select private.claude_put_setting('${account}', 'cc.claude.cards', ${lit(JSON.stringify({ schema: 1, cards }))})`); return ''; } catch (e) { return e.message; } };
+    const put = (cards) => { try { B.query(`select private.claude_put_setting('${account}', 'cc.claude.cards', test_cards('${account}', ${lit(JSON.stringify({ schema: 1, cards }))}))`); return ''; } catch (e) { return e.message; } };
     const refused = put([CASES[0][1], CASES[1][1]]);
     check(/cards refused/.test(refused) && /gold-81 \[profit\]/.test(refused), `a list with one bad card is refused, saying which and why (${refused.slice(0, 90)}...)`);
     check(B.query(`select count(*) from public.records where id = 'setting|cc.claude.cards'`) === '0', 'and nothing was written');
@@ -297,9 +297,58 @@ function pyRules(card) {
     check(s6 && s6.ok === false && s6.refused === true && /60 KB/.test(s6.error), `too big: refused, saying so (${s6 && s6.error})`);
     check((await pc.client.pushCards(file(big.slice(0, 20)))).ok === true, 'and a shorter file goes');
     // the owner's Claude writing the whole list online: every card is then its own
-    B.query(`select private.claude_put_setting('${account}', 'cc.claude.cards', ${lit(JSON.stringify(stored()))})`);
+    B.query(`select private.claude_put_setting('${account}', 'cc.claude.cards', test_cards('${account}', ${lit(JSON.stringify(stored()))}))`);
     check(B.query(`select coalesce((data->'from')::text, 'none') from public.records where id = 'setting|cc.claude.cards' and account_id = '${account}'`) === 'none',
       "a write by the owner's Claude clears which computer cards came from");
+    {
+    // #187: one writer per plan, from the list as it is now, one open card per place, and what Claude caught up with
+    const read = () => JSON.parse(B.query(`select private.claude_cards('${account}')::text`));
+    const write = (top, cards) => { try { return JSON.parse(B.query(`select private.claude_put_setting('${account}', 'cc.claude.cards', ${lit(JSON.stringify(Object.assign({ schema: 1 }, top, { cards })))})::text`)); } catch (e) { return e.message; } };
+    const r0 = read();
+    check(Number.isInteger(r0.version) && Array.isArray(r0.cards) && r0.writer === 'test' && Array.isArray(r0.saves), `claude_cards gives the list, its version and writer (${JSON.stringify({ v: r0.version, w: r0.writer })})`);
+    const plan = (id, order, extra) => Object.assign({ id, title: 'Step ' + id, group: 'Virtuous plan', order }, extra || {});
+    const base0 = r0.cards;
+    check(/say who writes them/.test(write({ base: r0.version }, base0)), 'a write without a writer is refused');
+    check(/say which list you changed/.test(write({ writer: 'Thread A' }, base0)), 'a write without a base is refused');
+    check(/changed since you read them/.test(write({ writer: 'Thread A', base: r0.version - 1 }, base0)), 'a write from an older list is refused, saying so');
+    const wa = write({ writer: 'Thread A', base: r0.version }, base0.concat([plan('va-1', 0), plan('va-2', 1)]));
+    check(wa && wa.version > r0.version && JSON.stringify(wa.plans) === '["Virtuous plan"]', `thread A writes a plan and keeps it (${JSON.stringify(wa).slice(0, 120)})`);
+    const r1 = read();
+    check(r1.plans.some((p) => p.group === 'Virtuous plan' && p.writer === 'Thread A' && p.kept), 'claude_cards says who keeps the plan');
+    const stale = write({ writer: 'Thread A', base: r0.version }, base0);
+    check(/changed since you read them/.test(stale), 'a second write from the list read before the first is refused: no old cards put back');
+    const wb = write({ writer: 'Thread B', base: r1.version }, r1.cards.map((c) => (c.id === 'va-1' ? Object.assign({}, c, { title: 'Merged fight' }) : c)));
+    check(/plan "Virtuous plan" is kept by "Thread A"/.test(wb) && /take/.test(wb), `another thread's change to that plan is refused, naming who keeps it (${String(wb).slice(0, 140)})`);
+    const wother = write({ writer: 'Thread B', base: r1.version }, r1.cards.concat([{ id: 'other-1', title: 'Gold', group: 'Gold plan', order: 0 }]));
+    check(wother && wother.version, 'another thread can still write its own plan in the same list');
+    const r2 = read();
+    const wbg = write({ writer: 'Hourly card refresh', base: r2.version, background: true }, r2.cards.map((c) => (c.id === 'va-2' ? Object.assign({}, c, { status: 'done' }) : c)));
+    check(/background run leaves it alone/.test(wbg), 'the background refresh leaves a kept plan alone');
+    const wtake = write({ writer: 'Thread B', base: r2.version, take: ['Virtuous plan'] }, r2.cards.map((c) => (c.id === 'va-1' ? Object.assign({}, c, { title: 'Taken over' }) : c)));
+    check(wtake && JSON.stringify(wtake.taken) === '["Virtuous plan"]' && read().plans.find((p) => p.group === 'Virtuous plan').writer === 'Thread B', 'asked to, a thread takes the plan over, and then keeps it');
+    const r3 = read();
+    const slot = write({ writer: 'Thread B', base: r3.version }, r3.cards.concat([plan('va-3', 1)]));
+    check(/\[slot\]/.test(slot) && /va-3/.test(slot) && /va-2/.test(slot), `two open cards in the same place of a plan are refused (${String(slot).slice(0, 160)})`);
+    const pyList = (cards) => { const f = path.join(os.tmpdir(), 'cards-' + crypto.randomBytes(4).toString('hex') + '.json');
+      fs.writeFileSync(f, JSON.stringify({ schema: 1, cards })); const r = spawnSync('python3', [path.join(ROOT, 'tools', 'check-cards.py'), f], { encoding: 'utf8' }); fs.rmSync(f); return r.stdout; };
+    check(/card va-3: \[slot\] order 1 of plan "Virtuous plan" is taken by card va-2/.test(pyList([plan('va-2', 1), plan('va-3', 1)]))
+      && /^ok/.test(pyList([plan('va-2', 1, { status: 'done' }), plan('va-3', 1), { id: 'x', title: 'x', order: 1 }])), 'check-cards.py has the same place rule (closed cards and cards without a plan aside)');
+    const r3b = read();
+    check(write({ writer: 'Thread B', base: r3b.version }, r3b.cards.map((c) => (c.id === 'va-2' ? Object.assign({}, c, { status: 'done' }) : c)).concat([plan('va-3', 1)])).version > 0,
+      'with the old card marked done, the new one takes its place');
+    // what Claude caught up with: the saves since, then seen moves it on, and every computer gets it
+    B.query(`insert into public.records (account_id, id, device_id, char_key, kind, t, data, mutable) values ('${account}', 'claude_wake|Ana|1795000100', null, '*', 'claude_wake', 1795000100, '{"character":"Ana"}', false)`);
+    const r4 = read();
+    check(r4.saves.length >= 1 && r4.saves.some((x) => x.t === 1795000100), 'claude_cards lists the saves Claude has not caught up with');
+    const ws = write({ writer: 'Hourly card refresh', base: r4.version, background: true, seen: 1795000100 }, r4.cards);
+    check(ws && ws.seen && ws.seen.t === 1795000100 && !read().saves.some((x) => x.t === 1795000100), `a write with seen marks the save handled (${JSON.stringify(ws && ws.seen)})`);
+    check(JSON.parse(B.query(`select private.claude_seen('${account}', 1795000000, 'x')::text`)).moved === false, 'seen never goes back');
+    const pulled = await pc.client.pull({});
+    check(JSON.parse(pulled.settings['cc.claude.seen'] || '{}').t === 1795000100, 'every computer gets what Claude caught up with');
+    check(B.query(`select coalesce(device_id::text, 'none') from public.records where id = 'setting|cc.claude.seen' and account_id = '${account}'`) === 'none', 'written by the database only');
+    // a background write takes no plan; the stored list keeps its writer for the app
+    check(JSON.parse(B.query(`select data->>'v' from public.records where id = 'setting|cc.claude.cards' and account_id = '${account}'`)).writer === 'Hourly card refresh', 'the stored list names its last writer');
+    }
     const s4 = await pc.client.pushCards('not json');
     check(s4 && s4.ok === false && /not JSON/.test(s4.error), 'a file that is not JSON is refused, not an error');
     const fails = (sql) => { try { B.query(sql); return ''; } catch (e) { return e.message; } };

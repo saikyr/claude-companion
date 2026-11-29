@@ -62,15 +62,27 @@
     return arr(steps).map((s) => { const t = String(s == null ? '' : s).trim(), k = hash ? hash(t) : t; seen[k] = (seen[k] || 0) + 1; return seen[k] > 1 ? `${k}#${seen[k]}` : k; });
   }
 
-  // every step of a card: { done, by ('you' | 'game' | 'claude' | null), check, met }
+  // checks the newest save answers for good: a quest stays done, a level, a standing and a skill don't go back.
+  // An item check isn't one of them: the item is used up or handed in later, so a pass on an earlier save counts.
+  const FIRM = { quest: true, level: true, rep: true, skill: true };
+
+  // every step of a card: { done, by ('you' | 'game' | 'claude' | null), check, met, key, conflict }
   //   mine: Set of the positions you ticked (js/cards.js ticksOf); rec: your record in cardsState
   //   (unticked: keys you unticked, auto: keys the game's check passed on an earlier save)
+  // A step whose quest, level, rep or skill check the newest save says is not met is not done, whoever ticked it
+  // (#187: a roadmap showed "hand the Sword to Bodley" done with the quest still in his log): `conflict` says who
+  // ticked it ('you' or 'claude'), for the app to show "you ticked it, the game says not yet".
   function stepsOf(card, mine, rec, ctx, hash) {
     const steps = arr(card && card.steps), keys = stepKeys(steps, hash), when = arr(card && card.doneWhen);
     const un = new Set(arr(rec && rec.unticked)), auto = new Set(arr(rec && rec.auto));
     const claude = new Set(arr(card && card.stepsDone).filter((i) => Number.isInteger(i)));
     return steps.map((_, i) => {
       const check = typeof when[i] === 'string' ? when[i] : null, now = check ? met(check, ctx) : null;
+      const parsed = check ? parse(check) : null;
+      if (now === false && parsed && FIRM[parsed.kind]) {
+        const conflict = mine && mine.has(i) ? 'you' : claude.has(i) ? 'claude' : null;
+        return Object.assign({ done: false, by: null, check, met: now, key: keys[i] }, conflict ? { conflict } : {});
+      }
       const by = mine && mine.has(i) ? 'you' : now === true || auto.has(keys[i]) ? 'game' : claude.has(i) ? 'claude' : null;
       const done = by === 'you' || (!!by && !un.has(keys[i]));
       return { done, by: done ? by : null, check, met: now, key: keys[i] };
@@ -118,8 +130,11 @@
       rep: Object.fromEntries([...ctx.rep]),
       // cards[] as js/claude.js puts them in the snapshot: id -> {standing, done (positions), you (the player's own
       // ticks), closedBy}
-      cards: Object.fromEntries(arr(cards).map((c) => [c.id, { title: c.title, standing: c.standing, done: arr(c.steps).filter((s) => s.done).map((s) => s.i),
-        you: arr(c.steps).filter((s) => s.done && s.by === 'you').map((s) => s.i), closedBy: c.closedBy || null }])),
+      // the steps' text too (#187): a wake read after Claude rewrote the card can't go by positions
+      cards: Object.fromEntries(arr(cards).map((c) => [c.id, { title: c.title, standing: c.standing, version: c.version || null,
+        done: arr(c.steps).filter((s) => s.done).map((s) => s.i),
+        you: arr(c.steps).filter((s) => s.done && s.by === 'you').map((s) => s.i), closedBy: c.closedBy || null,
+        text: Object.fromEntries(arr(c.steps).filter((s) => typeof s.text === 'string').map((s) => [s.i, s.text])) }])),
     };
   }
   const CAP = 40;
@@ -154,7 +169,12 @@
       const closed = p.standing === 'open' && c.standing !== 'open' ? c.standing : null;
       // you: the player did it (a tick or untick of their own, or closed the card), not the game's check or Claude
       const you = ticked.some((i) => arr(c.you).includes(i)) || unticked.length > 0 || (closed && c.closedBy === 'you');
-      if (ticked.length || unticked.length || closed) cards.push(Object.assign({ id, title: c.title }, ticked.length ? { ticked } : {}, unticked.length ? { unticked } : {}, closed ? { closed } : {}, you ? { you: true } : {}));
+      // each ticked or unticked step by its text as well as its position, and the card version they belong to
+      const words = (xs) => xs.map((i) => ((c.text || {})[i] != null ? c.text[i] : (p.text || {})[i])).filter((t) => typeof t === 'string');
+      if (ticked.length || unticked.length || closed) cards.push(Object.assign({ id, title: c.title }, c.version ? { version: c.version } : {},
+        ticked.length ? { ticked } : {}, words(ticked).length ? { tickedSteps: words(ticked) } : {},
+        unticked.length ? { unticked } : {}, words(unticked).length ? { untickedSteps: words(unticked) } : {},
+        closed ? { closed } : {}, you ? { you: true } : {}));
     });
     if (cards.length) out.cards = cards;
     return Object.keys(out).length > 3 ? out : null;

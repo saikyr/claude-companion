@@ -48,10 +48,20 @@ s = ST.stepsOf(card, new Set(), { unticked: [keys[0], keys[2]] }, cx);
 check(!s[0].done && !s[2].done && s[1].done, 'a step you unticked stays unticked, whoever ticked it');
 s = ST.stepsOf(card, new Set([0]), { unticked: [keys[0]] }, cx);
 check(s[0].done && s[0].by === 'you', 'your own tick wins over an old untick');
-s = ST.stepsOf(card, new Set(), { auto: [keys[3]] }, cx);
-check(s[3].done && s[3].by === 'game', "a check that passed on an earlier save stays done (the item used up, the rep spent)");
+// an item check that passed on an earlier save stays done (the item used up or handed in since)
+const gone = ST.contextOf({ snap: Object.assign({}, CH.snap, { bags: [] }), bank: CH.bank });
+s = ST.stepsOf(card, new Set(), { auto: [keys[1]] }, gone);
+check(s[1].done && s[1].by === 'game', 'an item check that passed on an earlier save stays done (the item used up or handed in)');
 const moved = Object.assign({}, card, { steps: ['Hand in', ...card.steps.slice(0, 4)], doneWhen: [null, ...card.doneWhen] });
-check(ST.stepsOf(moved, new Set(), { auto: [keys[3]] }, cx)[4].done, 'a remembered game tick follows its step when Claude reorders the steps');
+check(ST.stepsOf(moved, new Set(), { auto: [keys[1]] }, gone)[2].done, 'a remembered game tick follows its step when Claude reorders the steps');
+// #187: a quest, level, rep or skill check the newest save says isn't met: not done, whoever ticked it, and the app says so
+s = ST.stepsOf(card, new Set([3]), { auto: [keys[3]] }, cx);
+check(!s[3].done && s[3].by === null && s[3].conflict === 'you', `your tick on a step the save says isn't done shows as a conflict, not done (${JSON.stringify(s[3])})`);
+s = ST.stepsOf(Object.assign({}, card, { stepsDone: [3] }), new Set(), {}, cx);
+check(!s[3].done && s[3].conflict === 'claude', "Claude's stepsDone can't mark a step done that the save says isn't");
+const noQuests = ST.contextOf({ snap: Object.assign({}, CH.snap, { completedQuests: [] }) });
+s = ST.stepsOf(card, new Set([0]), {}, noQuests);
+check(s[0].done && s[0].by === 'you' && !s[0].conflict, "a save that can't tell (no completed-quest list) leaves your tick as it is");
 
 // ---- Claude's order
 const T = (h) => new Date(Date.UTC(2026, 10, 26, h)).toISOString();
@@ -97,6 +107,13 @@ check(wy && wy.cards[0].you === true, `the player ticked a step: marked yours ($
 check(wc && !wc.cards[0].you, `Claude ticked it: not yours (${JSON.stringify(wc && wc.cards)})`);
 const wd = ST.wakeOf(a, Object.assign(ST.digestOf(cx, [{ id: 'p', title: 'Plan', standing: 'dismissed', closedBy: 'you', steps: [{ i: 0, done: true }] }]), { t: 2000 }));
 check(wd && wd.cards[0].you === true, 'the player closed a card: marked yours');
+
+// #187: a wake names each ticked step by its text and the card version, so it can be read after Claude rewrote the card
+const texted = (done) => [{ id: 'p', title: 'Plan', standing: 'open', version: '2026-11-29T04:25:00Z',
+  steps: [{ i: 0, text: 'Hand the Sword to Bodley', done: done.includes(0) }, { i: 1, text: 'Kill Lord Valthalak', done: done.includes(1), by: 'game' }] }];
+const wt = ST.wakeOf(ST.digestOf(cx, texted([0])), Object.assign(ST.digestOf(cx, texted([0, 1])), { t: 2000 }));
+check(wt && same(wt.cards, [{ id: 'p', title: 'Plan', version: '2026-11-29T04:25:00Z', ticked: [1], tickedSteps: ['Kill Lord Valthalak'] }]),
+  `a ticked step comes with its text and the card version (${JSON.stringify(wt && wt.cards)})`);
 
 console.log(failed ? `${failed} failed` : 'all passed');
 process.exit(failed ? 1 : 0);
