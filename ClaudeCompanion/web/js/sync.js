@@ -375,6 +375,7 @@
         await rpc('cc_push', { p_key: state.key, p_records: [{ id: `claude_wake|${digest.name}|${t}`, char: '*', kind: 'claude_wake', t, data: w, mutable: false }] });
         // the newest save this computer told Claude about (js/cards.js: has Claude caught up with it? #187)
         if (!(state.wakeSent > t)) state.wakeSent = t;
+        state.wakeSentAt = Math.round(io.now() / 1000);   // when it went: a save sent after Claude caught up is still to read
       }
       state.wake[digest.name] = digest; await io.saveState(state);
       return w;

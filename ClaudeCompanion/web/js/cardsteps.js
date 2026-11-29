@@ -52,7 +52,7 @@
     if (c.kind === 'item') return (ctx.items.get(c.id) || 0) >= c.count;
     if (c.kind === 'rep') return ctx.rep.has(c.faction) ? ctx.rep.get(c.faction) >= c.standing : null;
     if (c.kind === 'level') return ctx.level ? ctx.level >= c.level : null;
-    if (c.kind === 'skill') return ctx.skills.has(c.name) ? ctx.skills.get(c.name) >= c.rank : false;
+    if (c.kind === 'skill') return ctx.skills.has(c.name) ? ctx.skills.get(c.name) >= c.rank : (ctx.skills.size ? false : null);   // no skills in the save: can't tell
     return null;
   }
 
@@ -165,7 +165,15 @@
     Object.entries(b.cards || {}).forEach(([id, c]) => {
       const p = (a.cards || {})[id];
       if (!p) return;
-      const was = new Set(p.done), ticked = c.done.filter((i) => !was.has(i)), unticked = p.done.filter((i) => !c.done.includes(i));
+      // Claude rewrote the card between the saves: its steps may have moved, so compare them by their words
+      const rewritten = p.version !== c.version && p.text && c.text;
+      const pWords = new Set(rewritten ? p.done.map((i) => p.text[i]).filter((t) => typeof t === 'string') : []);
+      const cWords = new Set(rewritten ? c.done.map((i) => c.text[i]).filter((t) => typeof t === 'string') : []);
+      const ticked = rewritten ? c.done.filter((i) => typeof c.text[i] === 'string' && !pWords.has(c.text[i])) : c.done.filter((i) => !new Set(p.done).has(i));
+      const gone = rewritten ? p.done.filter((i) => typeof p.text[i] === 'string' && !cWords.has(p.text[i])) : p.done.filter((i) => !c.done.includes(i));
+      // unticked: positions in the newer card where its words are still there (a step Claude took out isn't an untick)
+      const cAt = new Map(rewritten ? Object.entries(c.text).map(([i, t]) => [t, Number(i)]) : []);
+      const unticked = rewritten ? gone.filter((i) => cAt.has(p.text[i])).map((i) => cAt.get(p.text[i])) : gone;
       const closed = p.standing === 'open' && c.standing !== 'open' ? c.standing : null;
       // you: the player did it (a tick or untick of their own, or closed the card), not the game's check or Claude
       const you = ticked.some((i) => arr(c.you).includes(i)) || unticked.length > 0 || (closed && c.closedBy === 'you');

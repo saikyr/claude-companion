@@ -340,13 +340,22 @@ function pyRules(card) {
     B.query(`insert into public.records (account_id, id, device_id, char_key, kind, t, data, mutable) values ('${account}', 'claude_wake|Ana|1795000100', null, '*', 'claude_wake', 1795000100, '{"character":"Ana"}', false)`);
     const r4 = read();
     check(r4.saves.length >= 1 && r4.saves.some((x) => x.t === 1795000100), 'claude_cards lists the saves Claude has not caught up with');
-    const ws = write({ writer: 'Hourly card refresh', base: r4.version, background: true, seen: 1795000100 }, r4.cards);
-    check(ws && ws.seen && ws.seen.t === 1795000100 && !read().saves.some((x) => x.t === 1795000100), `a write with seen marks the save handled (${JSON.stringify(ws && ws.seen)})`);
-    check(JSON.parse(B.query(`select private.claude_seen('${account}', 1795000000, 'x')::text`)).moved === false, 'seen never goes back');
+    const sq = Math.max(...r4.saves.map((x) => Number(x.seq)));
+    check(/seen is the seq/.test(write({ writer: 'Hourly card refresh', base: r4.version, background: true, seen: sq + 1000 }, r4.cards)), 'seen past the newest save is refused');
+    const ws = write({ writer: 'Hourly card refresh', base: r4.version, background: true, seen: sq }, r4.cards);
+    check(ws && ws.unchanged === true && ws.version === r4.version, `the list written back unchanged: nothing new stored, the same version (${JSON.stringify(ws && { unchanged: ws.unchanged, version: ws.version })})`);
+    check(ws && ws.seen && ws.seen.seq === sq && ws.seen.t === 1795000100 && !read().saves.length, `a write with seen marks the saves handled (${JSON.stringify(ws && ws.seen)})`);
+    check(JSON.parse(B.query(`select private.claude_seen('${account}', ${sq - 1}, 'x')::text`)).moved === false, 'seen never goes back');
+    // a save from a computer that synced late: older in game, newer to Claude, so it is still to read
+    B.query(`insert into public.records (account_id, id, device_id, char_key, kind, t, data, mutable) values ('${account}', 'claude_wake|Ana|1794000000', null, '*', 'claude_wake', 1794000000, '{"character":"Ana"}', false)`);
+    check(read().saves.some((x) => x.t === 1794000000), 'a save that arrives late is still listed, though older in game');
     const pulled = await pc.client.pull({});
-    check(JSON.parse(pulled.settings['cc.claude.seen'] || '{}').t === 1795000100, 'every computer gets what Claude caught up with');
+    check(JSON.parse(pulled.settings['cc.claude.seen'] || '{}').seq === sq, 'every computer gets what Claude caught up with');
     check(B.query(`select coalesce(device_id::text, 'none') from public.records where id = 'setting|cc.claude.seen' and account_id = '${account}'`) === 'none', 'written by the database only');
     // a background write takes no plan; the stored list keeps its writer for the app
+    const r5 = read();
+    const wbn = write({ writer: 'Hourly card refresh', base: r5.version, background: true }, r5.cards.concat([{ id: 'bg-note', title: 'A note from the refresh' }]));
+    check(wbn && wbn.version > r5.version && !wbn.plans.length, `a background write outside any plan is stored (${JSON.stringify(wbn && { version: wbn.version, plans: wbn.plans })})`);
     check(JSON.parse(B.query(`select data->>'v' from public.records where id = 'setting|cc.claude.cards' and account_id = '${account}'`)).writer === 'Hourly card refresh', 'the stored list names its last writer');
     }
     const s4 = await pc.client.pushCards('not json');

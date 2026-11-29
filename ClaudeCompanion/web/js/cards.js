@@ -221,10 +221,13 @@
     try { online = JSON.parse(synced(SYNC_CARDS) || 'null'); } catch (e) { /* unreadable: no line */ }
     try { seen = JSON.parse(synced('cc.claude.seen') || 'null'); } catch (e) { /* unreadable: never seen */ }
     if (!online || typeof online.writer !== 'string') return '';
-    const st = (CC.sync && CC.sync.state) || {}, sent = Number(st.wakeSent) || 0, seenT = seen && Number(seen.t) || 0;
+    const st = (CC.sync && CC.sync.state) || {}, sent = Number(st.wakeSent) || 0, sentAt = Number(st.wakeSentAt) || sent;
+    const seenT = seen && Number(seen.t) || 0, seenAt = seen && Date.parse(seen.at || '') / 1000 || 0;
     const at = (t) => A.fmtTime(t);
-    if (sent && seenT < sent) {
-      const late = Date.now() / 1000 - sent > LATE;
+    // still to read: a save newer than the newest Claude caught up with, or one this computer sent after Claude
+    // caught up (a save from a computer that synced late is older in game but newer to Claude; 10 minutes for clocks)
+    if (sent && (seenT < sent || (seenAt && sentAt > seenAt + 600))) {
+      const late = Date.now() / 1000 - sentAt > LATE;
       return late
         ? `<p class="meta neg">Claude hasn't caught up with your save from ${esc(at(sent))} yet${seenT ? ` (last caught up with your save from ${esc(at(seenT))})` : ''}. The coaching project's hourly card refresh should have run by now: ask Claude there to check it.</p>`
         : `<p class="meta dim">Claude catches up with your save from ${esc(at(sent))} at its next hourly card refresh.</p>`;

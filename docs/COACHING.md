@@ -107,9 +107,11 @@ save has waited more than 2 hours ("Claude hasn't caught up with your save from 
 2. Otherwise read the brief and the snapshot's `cards[]`, and rewrite only the cards those saves affect, as above
    (refill the plan, withdraw what no longer applies, keep ids, never re-tick a step he unticked). Each wake's card
    entries give ticked steps by text (`tickedSteps`) and the card `version` they belong to: go by the text.
-3. Write with `"writer": "Hourly card refresh"`, `"background": true` and `"seen": <the newest save's t>`. A plan
+3. Write with `"writer": "Hourly card refresh"`, `"background": true` and `"seen": <the newest save's seq>` (its
+   `seq` in `saves`, not its time: a computer that synced late sends an older save after a newer one). A plan
    another thread kept in the last 2 hours is refused for a background run: leave it to that thread. When no card
-   needs a change, write the list back unchanged with the same three fields, so the saves count as handled.
+   needs a change, write the list back unchanged with the same three fields: the saves count as handled and the
+   list keeps its version, so no thread's next write is refused for it.
 4. Tell the coordinator one line for the coaching chat, e.g. "Synced 04:18: Sword still to hand in; Now card
    unchanged". Never ask him anything.
 

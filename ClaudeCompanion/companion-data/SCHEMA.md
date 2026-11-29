@@ -72,7 +72,7 @@ tab and on the Overview as cards. The same cards file format goes one of two way
 | Where | Written by | What |
 | --- | --- | --- |
 | account setting `cc.claude.cards` | **Claude only**, with `select private.claude_put_setting('<account>', 'cc.claude.cards', '<cards.json text>')`, the text carrying `base` and `writer` (below) | Online: every computer of the account gets it at its next sync (about a minute). The usual way. Read it with `select private.claude_cards('<account>')` (#187): `version`, `written`, `writer`, `cards`, `plans[]` {group, writer, last, keptUntil, kept}, `seen`, `state` (cardsState), `saves[]` (the claude_wake records after `seen`, 100 at most; `savesMore`). |
-| account setting `cc.claude.seen` | **the database only** (a write's `seen`) | `{t, at, by}`: the newest save (claude_wake `t`) Claude has caught up with. The From Claude tab says when a save has waited more than 2 hours. |
+| account setting `cc.claude.seen` | **the database only** (a write's `seen`) | `{seq, t, at, by}`: the newest save Claude has caught up with, by the claude_wake record's `seq` (the order saves reached the database, so a late-synced save still counts as new; `t` = the newest save time up to it, `at` = when Claude caught up). The From Claude tab says when a save has waited more than 2 hours. |
 | `from-claude/cards.json` | **Claude only** | On one computer, through folder access (a friend's Claude project). Claude rewrites the whole file (write a temp file, then rename). The app never changes it; with sync on, it sends the file to the account (`public.cc_put_cards`: the same gate as `claude_put_setting`, merged into `cc.claude.cards` card by card: the file's copy unless the stored one is strictly newer; a card this computer sent before and the file no longer has is dropped; cards from another computer or the owner's Claude stay), so the account's other computers show the cards too. How the last send went is `upload` in state.json. |
 | `from-claude/state.json` and account setting `cc.claude.cardsState` | **the app only** | What the player did: done, dismissed, which steps are ticked. Same content in both. Claude reads it (`select data->>'v' from private.history where account = '<account>' and id = 'setting|cc.claude.cardsState'`), never writes it. |
 
@@ -92,8 +92,9 @@ none of these): `base` (the `version` from `private.claude_cards`; null when not
 from an older version is refused), `writer` (the thread's title, or "Hourly card refresh"; kept in the stored
 list), `background` (true for the hourly refresh: it never keeps a plan and leaves one another writer kept alone),
 `take` (plan names a thread takes over because he asked it to; a plan is kept for 2 hours by the writer that last
-changed one of its cards, and anyone else's change to it is refused) and `seen` (the newest claude_wake `t` the
-write accounts for). Two open cards with the same `order` in one `group` (or both without one) are refused (`slot`).
+changed one of its cards, and anyone else's change to it is refused) and `seen` (the `seq` of the newest save in
+`private.claude_cards` `saves` the write accounts for; never past the newest there is). A write that changes nothing
+keeps the list's version (`unchanged: true`). Two open cards with the same `order` in one `group` (or both without one) are refused (`slot`).
 
 | Field | | What |
 | --- | --- | --- |

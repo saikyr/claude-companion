@@ -36,6 +36,7 @@ check(ST.met('rep:Timbermaw Hold>=Neutral', cx) === null, "a faction you haven't
 check(ST.met('level:58', cx) === true && ST.met('level:60', cx) === false, 'a level check');
 check(ST.met('skill:Tailoring>=285', cx) === true && ST.met('skill:Tailoring>=300', cx) === false && ST.met('skill:Alchemy>=1', cx) === false, 'a skill check');
 check(ST.met('quest:5089', ST.contextOf({ snap: { character: { name: 'Ana', level: 1 } } })) === null, "no completed-quest list in the save: can't tell");
+check(ST.met('skill:Tailoring>=1', ST.contextOf({ snap: { character: { name: 'Ana', level: 1 } } })) === null, "no skills in the save: can't tell");
 
 // ---- who ticked a step
 const card = { id: 'p', steps: ['Kill Drakkisath', 'Get 6 Runecloth', 'Ask Claude', 'Hit Revered', 'Hand in'],
@@ -114,6 +115,16 @@ const texted = (done) => [{ id: 'p', title: 'Plan', standing: 'open', version: '
 const wt = ST.wakeOf(ST.digestOf(cx, texted([0])), Object.assign(ST.digestOf(cx, texted([0, 1])), { t: 2000 }));
 check(wt && same(wt.cards, [{ id: 'p', title: 'Plan', version: '2026-11-29T04:25:00Z', ticked: [1], tickedSteps: ['Kill Lord Valthalak'] }]),
   `a ticked step comes with its text and the card version (${JSON.stringify(wt && wt.cards)})`);
+
+// a wake across a rewrite: Claude put a step in front, so positions moved; the steps are compared by their words
+const v1 = [{ id: 'p', title: 'Plan', standing: 'open', version: 'v1',
+  steps: [{ i: 0, text: 'Kill Lord Valthalak', done: true }, { i: 1, text: 'Hand in', done: false }] }];
+const v2 = (done) => [{ id: 'p', title: 'Plan', standing: 'open', version: 'v2',
+  steps: [{ i: 0, text: 'Get the Brazier', done: done.includes(0) }, { i: 1, text: 'Kill Lord Valthalak', done: done.includes(1) }, { i: 2, text: 'Hand in', done: done.includes(2) }] }];
+const wr = (done) => ST.wakeOf(ST.digestOf(cx, v1), Object.assign(ST.digestOf(cx, v2(done)), { t: 2000 }));
+check(wr([1]) === null, `a rewrite that only moved a done step: nothing ticked or unticked (${JSON.stringify(wr([1]))})`);
+check(same((wr([1, 2]) || {}).cards, [{ id: 'p', title: 'Plan', version: 'v2', ticked: [2], tickedSteps: ['Hand in'] }]), `a step ticked across a rewrite, by its new place and words (${JSON.stringify(wr([1, 2]))})`);
+check(same((wr([]) || {}).cards, [{ id: 'p', title: 'Plan', version: 'v2', unticked: [1], untickedSteps: ['Kill Lord Valthalak'], you: true }]), `a step unticked across a rewrite (${JSON.stringify(wr([]))})`);
 
 console.log(failed ? `${failed} failed` : 'all passed');
 process.exit(failed ? 1 : 0);

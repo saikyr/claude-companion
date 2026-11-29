@@ -7,15 +7,19 @@
 -- 1. A write names the list it was made from. `private.claude_cards(<account>)` gives the stored list with its
 --    `version` (the record's seq); `private.claude_put_setting` takes the cards.json text with three more
 --    top-level fields: "base" (that version; null when nothing is stored yet), "writer" (who writes: the
---    coaching thread's title, or "Hourly card refresh") and, optionally, "seen" (the newest claude_wake `t`
---    the write accounts for). A write from an older list is refused: read again, change that, write again.
+--    coaching thread's title, or "Hourly card refresh") and, optionally, "seen" (the `seq` of the newest save in
+--    claude_cards' `saves` that the write accounts for). A write from an older list is refused: read again, change
+--    that, write again. A write that changes no card stores nothing new (the version stays), so the hourly refresh
+--    doesn't push a thread mid-edit into a re-read.
 -- 2. One writer per plan. The writer that last changed a card of a `group` keeps that plan for 2 hours from
 --    its last write (private.card_owners). Another writer's change to it is refused, naming who keeps it and
 --    until when, unless it says "take": ["<group>"] (only when he asked that thread to change the plan). A
 --    background run ("background": true, the hourly refresh) never takes a plan and leaves a kept one alone.
 -- 3. One open card per place: two open cards with the same `order` in the same plan (or both without a plan)
 --    are refused (rule `slot`, also in tools/check-cards.py). Closed cards keep their order.
--- 4. What Claude has caught up with: the setting cc.claude.seen ({"t": newest claude_wake handled, "at", "by"}),
+-- 4. What Claude has caught up with: the setting cc.claude.seen ({"seq", "t" of the newest claude_wake handled, "at", "by"}),
+--    by the record's seq, not the save's time: a save another computer sends late (played offline, a clock behind)
+--    still comes after it,
 --    written by the database only (like cc.claude.cards) through a write's "seen" or `private.claude_seen`, so
 --    every computer can show when Claude hasn't seen a save (js/cards.js).
 -- The earlier functions are renamed, not changed: private.claude_store_cards is the gate and write of
@@ -57,21 +61,28 @@ begin
   return out;
 end $$;
 
--- the setting cc.claude.seen: the newest save (claude_wake t) Claude has caught up with; it only moves forward
-create or replace function private.claude_seen(p_account uuid, p_t bigint, p_writer text) returns jsonb
+-- the setting cc.claude.seen: the newest save (claude_wake record, by its seq) Claude has caught up with; it only
+-- moves forward, and never past the newest save there is
+create or replace function private.claude_seen(p_account uuid, p_seq bigint, p_writer text) returns jsonb
 language plpgsql volatile security definer set search_path = '' as $$
-declare root uuid; now_t bigint := extract(epoch from now())::bigint; cur jsonb; v text; n int;
+declare root uuid; now_t bigint := extract(epoch from now())::bigint; cur jsonb; v text; n int; newest bigint; wt bigint;
 begin
   select coalesce(merged_into, id) into root from public.accounts where id = p_account;
   if root is null then raise exception 'no such account'; end if;
-  if p_t is null or p_t < 0 then raise exception 'seen is the t of the newest claude_wake record you handled'; end if;
   if p_writer is null or btrim(p_writer) = '' or length(p_writer) > 80 then raise exception 'say who caught up (at most 80 characters)'; end if;
+  select max(r.seq) into newest from public.records r join public.accounts a on a.id = r.account_id
+   where coalesce(a.merged_into, a.id) = root and not a.retired and r.kind = 'claude_wake';
+  if p_seq is null or p_seq < 0 or newest is null or p_seq > newest then
+    raise exception 'seen is the seq of the newest save you handled, from private.claude_cards saves (the newest save there is %)', coalesce(newest::text, 'none');
+  end if;
+  select max(r.t) into wt from public.records r join public.accounts a on a.id = r.account_id
+   where coalesce(a.merged_into, a.id) = root and not a.retired and r.kind = 'claude_wake' and r.seq <= p_seq;
   perform private.lock_account(root);
   select case when r.data->>'v' ~ '^\s*\{' then (r.data->>'v')::jsonb end into cur from public.records r where r.account_id = root and r.id = 'setting|cc.claude.seen';
-  if cur is not null and jsonb_typeof(cur->'t') = 'number' and (cur->>'t')::numeric >= p_t then
+  if cur is not null and jsonb_typeof(cur->'seq') = 'number' and (cur->>'seq')::numeric >= p_seq then
     return cur || jsonb_build_object('moved', false);
   end if;
-  v := jsonb_build_object('t', p_t, 'at', to_char(now() at time zone 'utc', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), 'by', btrim(p_writer))::text;
+  v := jsonb_build_object('seq', p_seq, 't', wt, 'at', to_char(now() at time zone 'utc', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), 'by', btrim(p_writer))::text;
   update public.records set data = jsonb_build_object('k', 'cc.claude.seen', 'v', v, 't', now_t), t = now_t, device_id = null,
          seq = nextval('public.records_seq'), updated_at = now()
    where account_id = root and id = 'setting|cc.claude.seen';
@@ -102,6 +113,7 @@ begin
     raise exception 'cards refused: say who writes them, "writer": "<your thread''s title>" (or "Hourly card refresh"), at most 80 characters, at the top level';
   end if;
   wr := btrim(incoming->>'writer');
+  incoming := jsonb_set(incoming, '{writer}', to_jsonb(wr));
   if not (incoming ? 'base') or jsonb_typeof(incoming->'base') not in ('number', 'null')
      or (jsonb_typeof(incoming->'base') = 'number' and (incoming->>'base') !~ '^[0-9]{1,18}$') then
     raise exception 'cards refused: say which list you changed, "base": <version from select private.claude_cards(''<account>'')> (null when no list is stored)';
@@ -117,7 +129,7 @@ begin
     if bg and cardinality(takes) > 0 then raise exception 'cards refused: a background run never takes a plan'; end if;
   end if;
   if incoming ? 'seen' and (jsonb_typeof(incoming->'seen') <> 'number' or (incoming->>'seen') !~ '^[0-9]{1,18}$') then
-    raise exception 'cards refused: seen is the t of the newest claude_wake record your write accounts for';
+    raise exception 'cards refused: seen is the seq of the newest save (private.claude_cards saves) your write accounts for';
   end if;
   seen_t := case when incoming ? 'seen' then (incoming->>'seen')::bigint end;
 
@@ -126,6 +138,9 @@ begin
   if rec.id is not null and base is distinct from rec.seq then
     raise exception 'cards refused: the cards changed since you read them (version % now, written % UTC by %; yours is %). Read select private.claude_cards(''%'') again, make your change on that list and write again: nothing was written.',
       rec.seq, to_char(to_timestamp(rec.t) at time zone 'utc', 'YYYY-MM-DD HH24:MI'), coalesce(rec.data->>'writer', 'an older write'), coalesce(base::text, 'none'), root;
+  end if;
+  if rec.id is null and base is not null then
+    raise exception 'cards refused: no cards are stored yet, so base is null (yours is %)', base;
   end if;
   if rec.id is not null and jsonb_typeof((rec.data->>'v')::jsonb->'cards') = 'array' then prev := (rec.data->>'v')::jsonb->'cards'; end if;
 
@@ -158,6 +173,16 @@ begin
   update public.records set data = data || jsonb_build_object('writer', wr)
    where account_id = root and id = 'setting|' || p_key
    returning seq into ver;
+  -- nothing changed (the hourly refresh with nothing to do, writing back the list it read to mark the saves it
+  -- handled, and the gate gave every fact the same marks): the record stays as it was, at the same version, so
+  -- no other thread's next write is refused for a list that didn't change
+  if rec.id is not null and rec.data->>'v' ~ '^\s*\{' and exists (select 1 from public.records r where r.account_id = root and r.id = 'setting|' || p_key
+       and r.data - 't' - 'v' - 'writer' = rec.data - 't' - 'v' - 'writer' and (r.data->>'v')::jsonb - 'writer' = (rec.data->>'v')::jsonb - 'writer') then
+    update public.records set data = rec.data, t = rec.t, seq = rec.seq, device_id = rec.device_id, updated_at = rec.updated_at
+     where account_id = root and id = 'setting|' || p_key;
+    ver := rec.seq;
+    res := res || jsonb_build_object('unchanged', true);
+  end if;
   if not bg then
     foreach g in array coalesce(touched, '{}') loop
       insert into private.card_owners (account, grp, writer, t) values (root, g, wr, now())
@@ -182,7 +207,7 @@ begin
   select case when r.data->>'v' ~ '^\s*\{' then (r.data->>'v')::jsonb end into st
     from public.records r join public.accounts a on a.id = r.account_id
    where coalesce(a.merged_into, a.id) = root and not a.retired and r.id = 'setting|cc.claude.cardsState' order by r.t desc limit 1;
-  since := coalesce((seen->>'t')::bigint, 0);
+  since := coalesce((seen->>'seq')::bigint, 0);
   return jsonb_build_object(
     'version', rec.seq,
     'written', case when rec.id is not null then to_char(to_timestamp(rec.t) at time zone 'utc', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') end,
@@ -195,12 +220,13 @@ begin
               from private.card_owners c where c.account = root), '[]'::jsonb),
     'seen', seen,
     'state', st,
-    'saves', coalesce((select jsonb_agg(jsonb_build_object('t', w.t, 'at', to_char(to_timestamp(w.t) at time zone 'utc', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), 'data', w.data) order by w.t)
-               from (select r.t, r.data from public.records r join public.accounts a on a.id = r.account_id
-                      where coalesce(a.merged_into, a.id) = root and not a.retired and r.kind = 'claude_wake' and r.t > since
-                      order by r.t limit 100) w), '[]'::jsonb),
+    -- the saves after the last one Claude handled, in the order they reached the database (seq), oldest first
+    'saves', coalesce((select jsonb_agg(jsonb_build_object('seq', w.seq, 't', w.t, 'at', to_char(to_timestamp(w.t) at time zone 'utc', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), 'data', w.data) order by w.seq)
+               from (select r.seq, r.t, r.data from public.records r join public.accounts a on a.id = r.account_id
+                      where coalesce(a.merged_into, a.id) = root and not a.retired and r.kind = 'claude_wake' and r.seq > since
+                      order by r.seq limit 100) w), '[]'::jsonb),
     'savesMore', greatest(0, (select count(*) from public.records r join public.accounts a on a.id = r.account_id
-                               where coalesce(a.merged_into, a.id) = root and not a.retired and r.kind = 'claude_wake' and r.t > since) - 100));
+                               where coalesce(a.merged_into, a.id) = root and not a.retired and r.kind = 'claude_wake' and r.seq > since) - 100));
 end $$;
 
 -- cc.claude.seen has one writer too: the database (no device)
