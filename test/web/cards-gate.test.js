@@ -229,6 +229,13 @@ function pyRules(card) {
     check(!lc.stale.some((x) => x.label === 'Kills'), 'a fact that still matches is not marked');
     const r2 = put([CASES[0][1], Object.assign({}, lc), fresh]);
     check(r2 === '' && stored().cards.find((c) => c.id === 'lvl-card').stale.length === 1, 'sent back with its stale marks: the marks are dropped and worked out again');
+    // #187: the same list again, its marks made earlier: nothing changed, so the version stays (a mark's time aside)
+    const old = stored(); old.cards.forEach((c) => (c.stale || []).forEach((m) => { m.t = 1; }));
+    B.query(`update public.records set data = jsonb_set(data, '{v}', to_jsonb(${lit(JSON.stringify(old))}::text)) where id = 'setting|cc.claude.cards' and account_id = '${account}'`);
+    const seqOf = () => B.query(`select seq from public.records where id = 'setting|cc.claude.cards' and account_id = '${account}'`);
+    const sq0 = seqOf();
+    check(put([CASES[0][1], Object.assign({}, lc), fresh]) === '' && seqOf() === sq0 && stored().cards.find((c) => c.id === 'lvl-card').stale[0].t === 1,
+      'the same list written again: the version stays and the marks keep their time');
     const edited = { id: 'lvl-card', title: 'Level', facts: [{ label: 'Level', value: '58', src: 'snapshot#character.level' }] };
     check(/cards refused/.test(put([CASES[0][1], edited])), 'an edited fact with the wrong number is refused');
     check(/cards refused/.test(put([CASES[0][1], lvl, { id: 'new-bad', title: 'Level', facts: [{ label: 'Level', value: '59', src: 'snapshot#character.level' }] }])), 'a new card with the old number is refused');

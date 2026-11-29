@@ -95,6 +95,18 @@ begin
   return v::jsonb || jsonb_build_object('moved', true);
 end $$;
 
+-- a stored list with the time of each stale mark left out (the gate stamps a mark each time it makes it), to tell
+-- whether a write changed anything
+create or replace function private.cards_unmarked_time(p jsonb) returns jsonb
+language sql immutable set search_path = '' as $$
+  select case when jsonb_typeof(p->'cards') <> 'array' then p else jsonb_set(p, '{cards}', (
+    select coalesce(jsonb_agg(case when jsonb_typeof(x) = 'object' and jsonb_typeof(x->'stale') = 'array'
+             then jsonb_set(x, '{stale}', (select coalesce(jsonb_agg(case when jsonb_typeof(m) = 'object' then m - 't' else m end order by k), '[]'::jsonb)
+                                             from jsonb_array_elements(x->'stale') with ordinality q(m, k)))
+             else x end order by ord), '[]'::jsonb)
+      from jsonb_array_elements(p->'cards') with ordinality e(x, ord))) end
+$$;
+
 -- the write: from the list as it is now, by the plan's writer, then the gate and the write as before
 create or replace function private.claude_put_setting(p_account uuid, p_key text, p_value text) returns jsonb
 language plpgsql volatile security definer set search_path = '' as $$
@@ -177,7 +189,8 @@ begin
   -- handled, and the gate gave every fact the same marks): the record stays as it was, at the same version, so
   -- no other thread's next write is refused for a list that didn't change
   if rec.id is not null and rec.data->>'v' ~ '^\s*\{' and exists (select 1 from public.records r where r.account_id = root and r.id = 'setting|' || p_key
-       and r.data - 't' - 'v' - 'writer' = rec.data - 't' - 'v' - 'writer' and (r.data->>'v')::jsonb - 'writer' = (rec.data->>'v')::jsonb - 'writer') then
+       and r.data - 't' - 'v' - 'writer' = rec.data - 't' - 'v' - 'writer'
+       and private.cards_unmarked_time((r.data->>'v')::jsonb - 'writer') = private.cards_unmarked_time((rec.data->>'v')::jsonb - 'writer')) then
     update public.records set data = rec.data, t = rec.t, seq = rec.seq, device_id = rec.device_id, updated_at = rec.updated_at
      where account_id = root and id = 'setting|' || p_key;
     ver := rec.seq;
@@ -290,7 +303,8 @@ begin
 end $$;
 
 revoke all on function private.check_cards(uuid, jsonb), private.check_cards_card(uuid, jsonb), private.claude_put_setting(uuid, text, text),
-  private.claude_store_cards(uuid, text, text), private.claude_seen(uuid, bigint, text), private.claude_cards(uuid)
+  private.claude_store_cards(uuid, text, text), private.claude_seen(uuid, bigint, text), private.claude_cards(uuid),
+  private.cards_unmarked_time(jsonb)
   from public, anon, authenticated;
 revoke all on function public.cc_put_cards(text, text) from public;
 grant execute on function public.cc_put_cards(text, text) to anon, authenticated;
