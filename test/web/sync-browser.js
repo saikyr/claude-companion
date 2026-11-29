@@ -73,7 +73,7 @@ const check = (ok, what) => { console.log((ok ? 'ok   ' : 'FAIL ') + what); if (
   // Claude writes a card online; the app shows it, and what the player does goes back online
   const cards = JSON.stringify({ schema: 1, cards: [{ id: 'browser-card', kind: 'quest', title: 'Card from Claude online', step: 'quest:1' },
     { id: 'browser-farm', kind: 'farm', title: 'Farm card online', risk: 'Elite patrol at the camp: pull one at a time.' }] });
-  B.query(`select private.claude_put_setting('${st.account}', 'cc.claude.cards', '${cards.replace(/'/g, "''")}')`);
+  B.query(`select private.claude_put_setting('${st.account}', 'cc.claude.cards', test_cards('${st.account}', '${cards.replace(/'/g, "''")}'))`);
   // (a sync already running when this asks for one doesn't fetch again: ask until it has come)
   await page.waitForFunction(() => { window.CC.syncNow(); return window.CC.cards.open().some((c) => c.id === 'browser-card'); }, null, { timeout: 20000, polling: 1000 });
   await page.click('button[data-tab="claude"]');
@@ -86,7 +86,7 @@ const check = (ok, what) => { console.log((ok ? 'ok   ' : 'FAIL ') + what); if (
   const back = B.query(`select data->>'v' from public.records where id = 'setting|cc.claude.cardsState'`);
   check(back && JSON.parse(back).cards['browser-card'].state === 'done', 'marking it done reaches the account, where Claude reads it');
   // #150: a ticked step stays on its step when Claude rewrites the card and moves the steps around
-  const put = (list) => B.query(`select private.claude_put_setting('${st.account}', 'cc.claude.cards', '${JSON.stringify({ schema: 1, cards: list }).replace(/'/g, "''")}')`);
+  const put = (list) => B.query(`select private.claude_put_setting('${st.account}', 'cc.claude.cards', test_cards('${st.account}', '${JSON.stringify({ schema: 1, cards: list }).replace(/'/g, "''")}'))`);
   const base = JSON.parse(cards).cards, iso = (ms) => new Date(Date.now() + ms).toISOString().replace(/\.\d+Z$/, 'Z');
   put(base.concat([{ id: 'browser-steps', kind: 'note', title: 'Card with steps', updated: iso(-60000), steps: ['Step A', 'Step B', 'Step C'] }]));
   await page.waitForFunction(() => { window.CC.syncNow(); return !!document.querySelector('[data-cstep="browser-steps"][data-i="1"]'); }, null, { timeout: 20000, polling: 1000 });

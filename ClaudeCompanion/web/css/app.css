@@ -469,6 +469,7 @@ img.kic { width: var(--ic-sm); height: var(--ic-sm); border-radius: var(--r-sm);
 .steps li.done .stx { color: var(--t3); text-decoration: line-through; }
 .steps label .tag { flex: none; margin-left: auto; }
 .steps .chk { padding: 0 var(--sp2) var(--sp1) calc(var(--sp2) * 2 + 1rem); color: var(--t3); font-size: var(--f-sm); }
+.steps .sub.need { padding: 0 var(--sp2) var(--sp1) calc(var(--sp2) * 2 + 1rem); color: var(--warn); font-size: var(--f-sm); }   /* ticked, but the save says not yet (#187) */
 /* the From Claude tab in Claude's order (#163): Start here, Next, After that, the rest, Older folded */
 .csec { margin: var(--sp4) 0 var(--sp2); font: 600 var(--f-lbl) var(--ui); text-transform: uppercase; letter-spacing: .08em; color: var(--t3); }
 .tag.cplace { margin-right: var(--sp1); }

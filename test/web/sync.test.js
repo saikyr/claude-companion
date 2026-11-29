@@ -154,7 +154,7 @@ async function main() {
     check(pcSet['cc.weights.v1'] === 'Mac at 12:11' && macSet['cc.weights.v1'] === 'Mac at 12:11', `both changed it: the newer change wins on both (${pcSet['cc.weights.v1']} / ${macSet['cc.weights.v1']})`);
 
     // cc.claude.cards has one writer, Claude: a stale copy on a computer never goes out (#107)
-    B.query(`select private.claude_put_setting('${pc.client.state.account}', 'cc.claude.cards', '{"schema":1,"cards":[{"id":"new-1","kind":"note","title":"new"}]}');`);
+    B.query(`select private.claude_put_setting('${pc.client.state.account}', 'cc.claude.cards', test_cards('${pc.client.state.account}', '{"schema":1,"cards":[{"id":"new-1","kind":"note","title":"new"}]}'));`);
     pcSet['cc.claude.cards'] = '{"schema":1,"cards":[{"id":"old-1","kind":"note","title":"old"}]}';
     pc.tick(60000); await pc.client.push(pcDb, pcSet);
     check(/new/.test(B.query(`select data->>'v' from public.records where id = 'setting|cc.claude.cards'`)), 'a stale cc.claude.cards on a computer is never pushed over Claude\'s');

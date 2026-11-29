@@ -85,23 +85,35 @@ and moves Start here to the lowest open `order`. Everything that needs judgment 
   step it covered ticked, means the next step from the roadmap needs its card: write it with what makes it
   playable (where, who drops it with the game data's labelled rate, the bring list), and withdraw what it replaces.
 
-**Hourly card refresh** (his pick, 26 Nov: cards rewrite themselves after he plays). The coaching project runs a
-scheduled task every hour ("Hourly card refresh", in one dedicated coaching thread) that does this:
-1. The watermark is the larger of the `t` of his stored cards (`select t from private.history where account =
-   '<account>' and id = 'setting|cc.claude.cards'`) and the `last_wake_t` line in project memory file
-   `card-refresh.md`.
-2. Read the saves since: `select t, at, data from private.history where account = '<account>' and kind =
-   'claude_wake' and t > <watermark> order by t`. None: stop there, silently (no message, no checklist).
-3. Otherwise read the brief, the snapshot's `cards[]` and those records, and rewrite only the cards they
-   affect, as above (refill the plan, order, withdraw what no longer applies, keep ids, never re-tick a step he
-   unticked). Read the stored list right before writing and keep every card you don't change: a coaching chat
-   may have written since. The whole list passes `tools/check-cards.py` and goes through `claude_put_setting`; a
-   refusal is fixed, never reworded around.
-4. Save `last_wake_t` = the newest record handled to `card-refresh.md`, also when no card needed a change.
-5. Only when a card changed, tell the coordinator in one line per card. Never ask him anything.
+**One writer per plan** (#187, his go of 29 Nov). On 29 Nov several threads rewrote the cards seven times in 25
+minutes: the last write won, an older list put withdrawn cards back, and two threads split and merged the same
+fight card. The database now refuses that (CLAUDE.md, "Writing"):
+- Read with `select private.claude_cards('<account>');` and write that list back with its `version` as `"base"` and
+  your thread's title as `"writer"`. A refusal for an older version means another write came first: read again and
+  make your change on the new list, never resend yours.
+- A plan (`group`) is kept for 2 hours by the thread that last changed it. If it's not yours, send your change to
+  that thread through the coordinator. Add `"take": ["<group>"]` only when he asked you, in your thread, to change
+  that plan, and tell him you took it over. Workers and critics never write cards: the thread that owns the plan does.
+- One open card per place: give each open card of a plan its own `order`, and mark the card it replaces done or
+  withdrawn in the same write. A plan card is one trip: a fight in one dungeon run doesn't share a card with a
+  hand-in in another zone.
 
-If the task stops firing (it shows in the task list) or its thread is gone, the coordinator asks a new thread
-to create it again with the same schedule and these steps.
+**Hourly card refresh** (his pick, 26 Nov: cards rewrite themselves after he plays). This needs a scheduled task in
+the coaching project, every hour, in one dedicated coaching thread ("Hourly card refresh"). The coordinator checks
+the task list for it; if it's missing, it creates it with these steps. The app shows on the From Claude tab when a
+save has waited more than 2 hours ("Claude hasn't caught up with your save from ..."), so a missing task shows.
+1. `select private.claude_cards('<account>');`. Its `saves` are the claude_wake records Claude hasn't caught up with
+   (after `seen`). None: stop there, silently (no message, no checklist).
+2. Otherwise read the brief and the snapshot's `cards[]`, and rewrite only the cards those saves affect, as above
+   (refill the plan, withdraw what no longer applies, keep ids, never re-tick a step he unticked). Each wake's card
+   entries give ticked steps by text (`tickedSteps`) and the card `version` they belong to: go by the text.
+3. Write with `"writer": "Hourly card refresh"`, `"background": true` and `"seen": <the newest save's seq>` (its
+   `seq` in `saves`, not its time: a computer that synced late sends an older save after a newer one). A plan
+   another thread kept in the last 2 hours is refused for a background run: leave it to that thread. When no card
+   needs a change, write the list back unchanged with the same three fields: the saves count as handled and the
+   list keeps its version, so no thread's next write is refused for it.
+4. Tell the coordinator one line for the coaching chat, e.g. "Synced 04:18: Sword still to hand in; Now card
+   unchanged". Never ask him anything.
 
 ## 4. Never a risky tip
 

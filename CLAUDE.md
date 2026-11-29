@@ -115,14 +115,20 @@ Wowhead) appears. Fix what it names; never reword around it.
 **Chat answers: self-check first.** `python3 tools/check-answer.py draft.txt` (the same rules, line by
 line) must print `ok` before an answer with numbers, rates, gold or plans is sent.
 
-- Online (owner): `select private.claude_put_setting('<account>', 'cc.claude.cards', '<the cards.json text>');`
-  Every computer of the account shows them at its next sync. Only that key can be written. It replaces the whole
-  list: read the stored list right before you write, and keep every card you don't change.
+- Online (owner): first `select private.claude_cards('<account>');` (the stored list and its `version`, who keeps
+  which plan, his ticks, and the saves you haven't caught up with). Change that list and write it whole:
+  `select private.claude_put_setting('<account>', 'cc.claude.cards', '<text>');` where the text is cards.json with
+  `"base": <that version>` and `"writer": "<your thread's title>"` at the top level (#187). Every computer shows it at
+  its next sync; only that key can be written. The database refuses a list made from an older version (read again,
+  change that one) and a change to a plan (`group`) another thread wrote in the last 2 hours (send it to that thread;
+  only when he asked you, in your thread, to change that plan, add `"take": ["<group>"]` and tell him). Two open
+  cards may not share an `order` in one plan.
 - On one computer (a friend): write `companion-data/from-claude/cards.json` (temp file, then rename).
 - What the player did with them: `select data->>'v' from private.history where account = '<account>' and id = 'setting|cc.claude.cardsState';`
   (or `from-claude/state.json`). Claude reads it, never writes it. Easier: the snapshot's `cards[]` (every step done or not, by whom, and its
   game check). Order a plan with `order` / `group`, give steps `doneWhen` checks so the app ticks them itself, and
-  read `kind = 'claude_wake'` for what each save changed ([COACHING.md](docs/COACHING.md) §3, #163).
+  read `kind = 'claude_wake'` for what each save changed ([COACHING.md](docs/COACHING.md) §3, #163). A step whose
+  quest, level, rep or skill check the newest save says isn't met is not done, whoever ticked it (`conflict`).
 
 ## Changing the code
 
