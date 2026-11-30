@@ -1,21 +1,21 @@
 {
  "version": "1.5.0",
- "built": "2026-11-30T09:43:25+00:00",
+ "built": "2026-11-30T18:45:49+00:00",
  "channel": {
   "repo": "saikyr/claude-companion",
   "branch": "stable"
  },
  "from": {
   "branch": "main",
-  "commit": "c058a3838d8908c0faf844172189c878856d2078"
+  "commit": "0e9abc7f3fb8631410a97b50100248d541772fb3"
  },
- "build": "c058a3838d89",
- "notes": "Weekly game-data pack rebuild (2026-11-30) (#194)",
+ "build": "0e9abc7f3fb8",
+ "notes": "Weekly game-data pack rebuild (2026-11-30) (#195)",
  "files": {
   "Bindings.xml": "99dcc8984fdbcbea746275e7a8dbbc34e16c462021640ce70232478fb843fb48",
   "ClaudeCompanion.toc": "14d0dd98487ec0a4ce7faefcf2a5d1f75fecd6a6f8890ed9bf815a59269b7731",
-  "Core.lua": "1351eb1f2e07c42badde432a7b8fdf51ca92186aef1871acaa3696f5d7923be7",
-  "Drops.lua": "fcae0dfaba043a9427173776e3388ff76e4ef91c33950762e27afae980b225a9",
+  "Core.lua": "bd24f0e8f6cb9dfc71d11ebb6daed52c0bafd7880b5e22cd9c9b8fc311054a23",
+  "Drops.lua": "c88aca60e248c9af50618a1b35bd5384bac72e93fc8ef580a88d9174474832c8",
   "Journal.lua": "f39dca32b04e2310bdc7ff562f37cc59c12fd59ca7e56c8f5c92ab39014b4d30",
   "Market.lua": "3e3ca39c31e8665cde4c65921c42e78375f492b849d24a541801d618b81f6f4c",
   "Professions.lua": "ee972b30743ded373399f9895c5152536129eed82d12b5a1c265ac3ac3c99a60",
@@ -36,11 +36,11 @@
   "web/Claude Companion.app/Contents/MacOS/launcher": "65fe025ebb1acad0f786633f5b30f6bdcfa6b49f2912eca1f87385dcec0224c4",
   "web/Claude Companion.app/Contents/Resources/AppIcon.icns": "467ef964fdaff99ca47e80e7aff3d4db96306b984293aeb98251d68d2e4a2fdd",
   "web/Claude Companion.bat": "8f5cf6c1ff6a95ad5e0ebfc10951ef451cccf5b1e9a6d1fc7574600cfd01a2fc",
-  "web/channel.json": "9de9fb6c1c38aa6209199078d6fac50d2e44ac9a710bf76c906444ba42452be7",
+  "web/channel.json": "a43999e683ee49d48e0a04533a1404ccee444bf9b3a9af4cf2746d79a0ec4eb0",
   "web/css/app.css": "ccb8d13d8dcd6bdd3598d54ee432dee890e84b3b4787b866b593c8b6241c6664",
-  "web/data/gamedata.js": "6dd7f0cb50c06b4d446b609ff3ee4f0bf9c81d0c36476209c394b63b7de882ef",
+  "web/data/gamedata.js": "6caa3724e4fc417eb1861c957b4532975e61104f7a42860eba672ab63d55d952",
   "web/data/rules.js": "5d97d9a68d83902c9d85fe84b28b61a9e3d540a0978f8aac26fbf494787d1ebb",
-  "web/data/suffixes.js": "b3d5b84ae070b1bb524c9bffa18bd01cd469cdee1df7608d1ec89e15cb4e8435",
+  "web/data/suffixes.js": "c4fa31359893ca40b576cd138a8f98e862a2543cb21ae43b20aa416e8ff93db6",
   "web/icons/app.ico": "890d1ad4b13ed82791c3fa3ad175798ed2fbe7f304af6cb6af5e15e5ce01c7a3",
   "web/icons/icon-192.png": "7ba20877d554551a5378b001f9fe2a60caa7e2224e2d84c42359c069dfc33ca3",
   "web/icons/icon-512.png": "658263476e4a5ac0371ed8fe85671973603436e42e550d92b937c495ba78e567",
