@@ -1,4 +1,4 @@
-# Game-data coverage (2026-11-30 06:55 UTC)
+# Game-data coverage (2026-11-30 16:56 UTC)
 
 Sources: quests npcs sources: QuestieDB Forever 3d6ad7a607; item tooltips: endgametools, client build 1.60.1.71139; drop rates icons reward split: ForeverDB (foreverdb.net/data); recipe tools: VMaNGOS world database, 14 June 2021 (Classic 1.12); enchants: VMaNGOS world database, 14 June 2021 (Classic 1.12); fench: ForeverDB (foreverdb.net/data/professions/enchanting.json)
 
@@ -13,7 +13,7 @@ Sources: quests npcs sources: QuestieDB Forever 3d6ad7a607; item tooltips: endga
 | Other tooltips (endgametools) | 750 | recipes and other items Forever vendors sell for a currency, fetched for their vendors (#151) |
 | Item icons | 23,806 of 25,370 | 1,564 without an icon in ForeverDB |
 | Where items come from | 17,314 items | the rest have no known source |
-| Seen dropping on Forever (player uploads) | 7,041 items | |
+| Seen dropping on Forever (player uploads) | 7,050 items | |
 | Drop chance | 6,264 items | only 588 are Forever-measured rates; the rest are labelled Classic rates |
 | Vendors | 4,092 items | |
 | Vendor prices in a currency, and the reputation a vendor asks (endgametools) | 973 / 360 vendor rows | the rest ask gold only, or have no endgametools page |
