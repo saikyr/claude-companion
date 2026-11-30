@@ -1,20 +1,20 @@
 {
  "version": "1.5.0",
- "built": "2026-11-29T23:01:40+00:00",
+ "built": "2026-11-30T06:56:20+00:00",
  "channel": {
   "repo": "saikyr/claude-companion",
   "branch": "stable"
  },
  "from": {
   "branch": "main",
-  "commit": "6c09253238e50d163e2f1912ccbdda6a797ac551"
+  "commit": "dbfab313ef59da683230bce28db5774ed2d4fb68"
  },
- "build": "6c09253238e5",
- "notes": "Cards stay right after you play: one writer per plan, writes from the current list, Claude catches up with every save (#189)",
+ "build": "dbfab313ef59",
+ "notes": "Bag advice keeps key and attunement items (Drakefire Amulet) (#193)",
  "files": {
   "Bindings.xml": "99dcc8984fdbcbea746275e7a8dbbc34e16c462021640ce70232478fb843fb48",
   "ClaudeCompanion.toc": "14d0dd98487ec0a4ce7faefcf2a5d1f75fecd6a6f8890ed9bf815a59269b7731",
-  "Core.lua": "9f9bee4f20e78fccf4e45d1007e980b1de514b65860f91532c1afce298d9a11d",
+  "Core.lua": "54c521bbabbd6300e1eecb1043c0cd3b6bf3e6fea69f31595f20797b22d8dca0",
   "Drops.lua": "718992985903bce175f89acf148deb568c59facb73982aad7c6a52950d9c721a",
   "Journal.lua": "f39dca32b04e2310bdc7ff562f37cc59c12fd59ca7e56c8f5c92ab39014b4d30",
   "Market.lua": "3e3ca39c31e8665cde4c65921c42e78375f492b849d24a541801d618b81f6f4c",
@@ -22,7 +22,7 @@
   "Snapshot.lua": "ef991657b8663289e71d7d3b2a55a9855a41b95d41834289e7cc4a305c8ccf84",
   "UI.lua": "57459b56162e803ecd747f8d4f8f9af74c3a284ede3c7ae357c8cc07adac9cb7",
   "claude/COACHING.md": "8fa6de83f4af6632ff35f2f67a4d70cabea1a8de51cf86c08702c3556c4644d5",
-  "claude/FEATURES.md": "de13eb9b12477e3f325980e33db40ad62c4606e7acc472a2eab2bce5d498a6fa",
+  "claude/FEATURES.md": "0664c55b88cf8f9d4a79d429af1a7dada40bacd45313cbc1465961ad840c07ea",
   "claude/GUIDE.md": "15d8b7b7afb01a358cb72e5f74566f60b7a972ae7e63fa8873f52844d544376f",
   "claude/SETUP.md": "3a134118bbc64a858932559ff2c76704adfe0a2e8f86274f002048b81e3e5175",
   "claude/answer_rules.py": "4a7554ecf43b252e83316857174ca41f55a47ee972491288f80c4624417c8b93",
@@ -31,12 +31,12 @@
   "claude/game.py": "1a639bf2fd588140d7951e221a1b5d16a1da75c788626364359fa1ecd9cb9e20",
   "claude/pack-to-rows.py": "9eaab8bf01c73afa1a7390aee4d8753182341895dbd7ea73c0271e943f277fb2",
   "claude/rules.json": "97074fe765647edf46b31ca5d37721d76b231324cf1a9d9f00caa36dbd4ab6d5",
-  "companion-data/SCHEMA.md": "6896029a34161e6492cf4cdcecfafb00627fa1a66639972a1b3c495b5bfa703c",
+  "companion-data/SCHEMA.md": "9e2811b54ad65337ded1c25986182752085bd48411c5f1a23bc1456218356310",
   "web/Claude Companion.app/Contents/Info.plist": "cdf5f33d28ce203d9307b765ef33199602fa77a52b4c9b3fee9e7a00cd65a009",
   "web/Claude Companion.app/Contents/MacOS/launcher": "65fe025ebb1acad0f786633f5b30f6bdcfa6b49f2912eca1f87385dcec0224c4",
   "web/Claude Companion.app/Contents/Resources/AppIcon.icns": "467ef964fdaff99ca47e80e7aff3d4db96306b984293aeb98251d68d2e4a2fdd",
   "web/Claude Companion.bat": "8f5cf6c1ff6a95ad5e0ebfc10951ef451cccf5b1e9a6d1fc7574600cfd01a2fc",
-  "web/channel.json": "80a6f0528d67f89828e5839b92e3e9538fd9f379cc548a0bbe1e03abc5518dfc",
+  "web/channel.json": "e81ebd047091e539e3ed3259b3372c50526e6130e1290be5ea79992230cd3d54",
   "web/css/app.css": "ccb8d13d8dcd6bdd3598d54ee432dee890e84b3b4787b866b593c8b6241c6664",
   "web/data/gamedata.js": "a9e2898fbd48d0657cfdb26f68ab92c47c71a3d2b6f3b6b1af23a33cb45a3978",
   "web/data/rules.js": "5d97d9a68d83902c9d85fe84b28b61a9e3d540a0978f8aac26fbf494787d1ebb",
@@ -45,7 +45,7 @@
   "web/icons/icon-192.png": "7ba20877d554551a5378b001f9fe2a60caa7e2224e2d84c42359c069dfc33ca3",
   "web/icons/icon-512.png": "658263476e4a5ac0371ed8fe85671973603436e42e550d92b937c495ba78e567",
   "web/index.html": "fc7035b9c7728a290f7117a5d3659ddea42981be1033fade567cc2e28baed524",
-  "web/js/advice.js": "e23fedb7878c0066d893e3638710141a7a1f222722ab42539c8638061991ac24",
+  "web/js/advice.js": "9cc74d42cccdf4cd70395972bf14dd6394d83b5234f87d6f9e76b27ff6d556c4",
   "web/js/app.js": "128e642b9df5bae8ec71070d29dd5d1cc1417661cf981c5e2be075fdbbc57d43",
   "web/js/cards.js": "71e517863683ea50b4653632cc1f61580d33e44508f0add954ae96e82f30aa21",
   "web/js/cardsteps.js": "dd50af79331b86c033b432fa69d2dde4973b264b1770d2878291d3aa523384d8",
