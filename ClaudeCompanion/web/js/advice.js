@@ -186,6 +186,10 @@
       // things that are never sold off
       if (it.class === 12 || it.bind === 4 || /(?:^|\n)(Quest Item|This Item Begins a Quest)/.test(tip)) { v.flag = 'keep'; v.words = /\bKey\b/.test(it.name) ? 'Keep: key' : 'Keep: quest item'; v.why = 'Quest items, rep turn-ins and dungeon shortcuts are never flagged to sell.'; return; }
       if (it.class === 13) { v.flag = 'keep'; v.words = 'Keep: key'; return; }
+      // a key or attunement item (data/rules.js unlocks, the same list the quest log's keep uses): the Drakefire
+      // Amulet is the Onyxia attunement, gear by its class with no stats worth wearing (#192)
+      const unlock = arr((window.GAMERULES || {}).unlocks).find((u) => arr(u.items).includes(it.id));
+      if (unlock) { v.flag = 'keep'; v.unlock = unlock.id; v.words = `Keep: key or attunement for ${unlock.name}`; v.why = unlock.what + '.'; return; }
       if (it.q >= 5) { v.flag = 'keep'; v.words = 'Keep: legendary'; return; }
       if (inSet[it.id]) { v.flag = 'keep'; v.words = `Keep: in your ${inSet[it.id].join(', ')} set`; return; }
       if (it.class === 2 && (it.subclass === 20 || it.subclass === 14)) { v.flag = 'keep'; v.words = 'Keep: profession tool'; return; }
@@ -429,8 +433,8 @@
     // for the Claude snapshot
     snapshot() {
       const C = compute();
-      return Object.values(C.byKey).filter((v) => v.flag && (v.flag !== 'keep' || v.quest)).map((v) => ({ id: v.id || null, name: v.name || null, where: [...new Set(v.where)], flag: v.flag, words: v.words, why: v.why || null,
-        quest: v.quest || undefined,
+      return Object.values(C.byKey).filter((v) => v.flag && (v.flag !== 'keep' || v.quest || v.unlock)).map((v) => ({ id: v.id || null, name: v.name || null, where: [...new Set(v.where)], flag: v.flag, words: v.words, why: v.why || null,
+        quest: v.quest || undefined, unlock: v.unlock || undefined,
         value: v.amount || null, deFrom: v.flag === 'de' && v.value ? v.value.deFrom || null : undefined, specs: v.specs.filter((s) => s.gain != null && !s.same).map((s) => ({ spec: s.name, score: +s.s.toFixed(1), gain: +s.gain.toFixed(1), canWear: s.can, level: s.later || null, setBonus: s.setBonus || undefined })) }));
     },
     bestOwnedSnapshot() {

@@ -119,6 +119,8 @@ const ITEMS = {
   'item:10': { id: 10, name: 'Future Helm', q: 3, ilvl: 63, req: 60, class: 4, subclass: 4, loc: 'INVTYPE_HEAD', sell: 2000, stats: { ITEM_MOD_STRENGTH_SHORT: 30 }, tip: tip('Future Helm') },
   'item:11': { id: 11, name: 'Plate Cap', q: 2, ilvl: 40, req: 35, class: 4, subclass: 4, loc: 'INVTYPE_HEAD', sell: 400, stats: { ITEM_MOD_STRENGTH_SHORT: 6 }, tip: tip('Plate Cap') },
   'item:12': { id: 12, name: 'Runecloth', q: 1, class: 7, subclass: 0, sell: 400, tip: tip('Runecloth') },
+  // the Onyxia attunement (data/rules.js unlocks): a neck with nothing worth wearing, Bind on Pickup (#192)
+  'item:16309': { id: 16309, name: 'Drakefire Amulet', q: 3, ilvl: 60, req: 50, class: 4, subclass: 0, loc: 'INVTYPE_NECK', sell: 0, bind: 1, stats: {}, tip: tip('Drakefire Amulet', 'Binds when picked up') },
 };
 // items you don't own, as the game-data pack has them: [name, q, ilvl, req, inv, , , bind, stats, class, tooltip, src, subclass]
 const PACK = { 20: ['Reward Helm', 3, 58, 50, 1, 0, 0, 1, [[4, 20]], 4, [], 'e', 4], 21: ['Reward Robe', 2, 55, 50, 20, 0, 0, 1, [[5, 20]], 4, [], 'e', 1] };
@@ -129,7 +131,7 @@ const CH = {
     character: { name: 'Tank', level: 58, class: 'Warrior', classFile: 'WARRIOR', faction: 'Alliance' },
     skills: [{ name: 'Two-Handed Swords', skillLineCategoryID: 6 }, { name: 'Plate Mail', skillLineCategoryID: 8 }, { name: 'Mail', skillLineCategoryID: 8 }],
     equipped: [{ slot: 16, slotName: 'MainHand', item: 'item:1' }, { slot: 11, slotName: 'Finger1', item: 'item:3' }, { slot: 12, slotName: 'Finger2', item: 'item:4' }, { slot: 1, slotName: 'Head', item: 'item:11' }],
-    bags: [{ id: 0, slots: 16, items: [2, 5, 6, 7, 8, 9, 10, 12].map((n, i) => ({ slot: i + 1, item: 'item:' + n, count: 1 })) }],
+    bags: [{ id: 0, slots: 16, items: [2, 5, 6, 7, 8, 9, 10, 12, 16309].map((n, i) => ({ slot: i + 1, item: 'item:' + n, count: 1 })) }],
     gearSets: [],
   },
   specs: { 1: { tree: 'Arms' } },
@@ -151,6 +153,12 @@ test('a better two-hander is an upgrade for Arms', () => { assert.strictEqual(fl
 test('a ring that beats the weaker worn ring is an upgrade', () => { const v = flag(5); assert.strictEqual(v.flag, 'up'); assert.strictEqual(v.specs[0].vs.id, 4, 'compared with the weaker ring'); });
 test('cloth a Warrior cannot wear: sold the best way (AH beats vendor)', () => { const v = flag(6); assert.strictEqual(v.flag, 'ah'); assert.match(v.why, /can't use/); });
 test('quest items and keys are kept, never sold', () => { assert.strictEqual(flag(7).flag, 'keep'); assert.strictEqual(flag(8).flag, 'keep'); assert.match(flag(8).words, /key/); });
+test('a key or attunement item is kept, never disenchanted, and Claude sees why (#192)', () => {
+  const v = flag(16309);
+  assert.strictEqual(v.flag, 'keep'); assert.match(v.words, /attunement for Onyxia's Lair/); assert.match(v.why, /Drakefire Amulet/);
+  const s = ADV.snapshot().find((x) => x.id === 16309);
+  assert(s && s.flag === 'keep' && s.unlock === 'ony', 'in the snapshot bag advice as keep, with its unlock');
+});
 test('grey items go to a vendor', () => { assert.strictEqual(flag(9).flag, 'sell'); });
 test('gear above your level is an upgrade later', () => { assert.strictEqual(flag(10).flag, 'up'); assert.strictEqual(flag(10).later, 60); });
 test('trade goods get no advice', () => { assert.strictEqual(flag(12).flag, null); });
