@@ -15,7 +15,8 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
 
 (async () => {
   const now = Math.floor(Date.now() / 1000);
-  const save = saveLua(now);
+  // the game's currency list (#196): a vendor price the pack left as "currency #3469" reads its name
+  const save = saveLua(now, { snap: { currencies: [{ name: 'Dungeon and Raid', isHeader: true, currencyID: 0 }, { name: 'Tarnished Undermine Real', quality: 2, quantity: 28, currencyID: 3469 }] } });
   const browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
   const errors = [];
@@ -237,6 +238,12 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
   check(holy && holy.weightsName === 'Holy' && holy.weightsChosen === 'default for the biggest tree', 'snapshot: Holy weights, chosen by the biggest tree');
   check(holy && holy.ahUpgrades.some((u) => u.roll === 'of Healing' && u.ah && u.ah.price > 0), 'snapshot: AH upgrades with roll and price');
   check(holy && holy.preBis.length >= 15 && holy.preBis.every((p) => Array.isArray(p.alternatives)), 'snapshot: pre-BiS with alternatives');
+  // #196: what the compared gear has in a slot is always a target or an alternative, however it scores
+  const missingWorn = holy ? holy.worn.filter((w) => !/hand/i.test(w.slot)).flatMap((w) => w.items.filter((it) => {
+    const p = holy.preBis.filter((x) => x.slot === w.slot);
+    return p.length && !p.some((x) => x.id === it.id || x.alternatives.some((a) => a.id === it.id));
+  }).map((it) => w.slot + ': ' + it.name)) : ['no Holy'];
+  check(!missingWorn.length, `snapshot: every worn item is in its slot's pre-BiS or alternatives (${missingWorn.join(', ') || 'all there'})`);
   const raidIds = new Set([22631, 21275, 21273, 21523]);
   check(holy && !holy.preBis.some((p) => raidIds.has(p.id) || p.alternatives.some((a) => raidIds.has(a.id))), 'snapshot: no raid weapon (Atiesh, Qiraji staves, Fang of Korialstrasz) in pre-BiS');
   check(holy && holy.notInPreBis.some((x) => x.availability === 'raid') && holy.notInPreBis.every((x) => ['raid', 'pvp', 'unseen', 'worldAh'].includes(x.availability)), 'snapshot: raid and not-yet-seen items kept with why (notInPreBis)');
@@ -289,6 +296,9 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
   check(fav.gates.includes('Needs Honored with Azeroth Commerce Authority for buying it from Alynsia (you: none)') && !fav.gates.some((g) => /Durotar/.test(g)),
     "a vendor's reputation, your side's vendor only (" + fav.gates.join(' | ') + ')');
   check(fav.lines.some((l) => /^Vendor: .*Alynsia \(Redridge Mountains\) for 240 Merchant's Favor/.test(l)), "a vendor's price in Merchant's Favor (" + fav.lines.join(' | ') + ')');
+  // #196: Pix Xizzix's currency, named from the save's currency list where the pack has only its id
+  const cinch = await page.evaluate(() => window.CC.api.gdSourceLines(272394).map((l) => l.l));
+  check(cinch.some((l) => /Pix Xizzix.* for \d+ Tarnished Undermine Real/.test(l)) && !cinch.some((l) => /currency #/.test(l)), 'a currency the pack has only by id reads its name from your save (' + cinch.join(' | ') + ')');
 
   // the worn wand counts (#162): a wand gain is over the wand worn (or in the compared set: Holy's is 17745), never over an empty Ranged slot
   const rng = await page.evaluate(() => window.CC.snapshot().gear.filter((g) => g.worn).map((g) => {
