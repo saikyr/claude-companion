@@ -123,7 +123,18 @@
   }
   // the vendor rows on your side (or that serve both): [npc, zone, x, y, price, seenOnForever, title, side, cost, rep]
   const mySide = () => ((((CH && CH.snap) || {}).character || {}).faction === 'Horde' ? 'H' : 'A');
-  const vendRows = (id) => arr((GD && GD.vend[id]) || []).filter((v) => !v[7] || v[7] === 'AH' || v[7] === mySide());
+  // a currency the pack couldn't name ("100 currency #3469") gets the game's own name from any character's saved
+  // currency list (#196: Tarnished Undermine Real, Pix Xizzix's currency)
+  function currencyName(n) {
+    for (const { c } of CHARS) {
+      const r = arr((c.snap || {}).currencies).find((x) => x && Number(x.currencyID) === n && x.name && !x.isHeader);
+      if (r) return r.name;
+    }
+    return null;
+  }
+  const named = (v) => (typeof v[8] === 'string' && /currency #\d+/.test(v[8])
+    ? Object.assign(v.slice(), { 8: v[8].replace(/currency #(\d+)/g, (m, n) => currencyName(Number(n)) || m) }) : v);
+  const vendRows = (id) => arr((GD && GD.vend[id]) || []).filter((v) => !v[7] || v[7] === 'AH' || v[7] === mySide()).map(named);
   // where to buy it on your side, when a vendor Forever players saw sells it: "Buy: Deliana, Dun Morogh, 5g" (#157)
   function buyLine(id) {
     const v = vendRows(id).filter((r) => r[5]).sort((a, b) => (a[8] ? 1 : 0) - (b[8] ? 1 : 0) || (a[4] || 0) - (b[4] || 0))[0];
@@ -185,7 +196,7 @@
   }
   // where one item comes from, in a few words: vendor, else the first source row
   function whereShort(id) {
-    const v = arr((GD && GD.vend[id]) || [])[0];
+    const v = arr((GD && GD.vend[id]) || []).map(named)[0];
     if (v) return `sold by ${v[0]}${v[1] ? ', ' + v[1] : ''}${v[8] ? ' for ' + v[8] : ''}`;
     const r = arr((GD && GD.src[id]) || [])[0];
     if (!r) return 'no known source';
@@ -254,7 +265,7 @@
     const rate = (r) => r[3] == null ? '' : r[11] === 'm' ? ` ${r[3]}% (ForeverDB, checked on ${r[12]} Forever kills)` : ` ${r[3]}% (Classic rate)`;
     if (fv.length) out.push({ l: 'Seen on Forever: ' + fv.slice(0, max || 3).map((r) => `${kindWord[r[0]] != null ? kindWord[r[0]] + ' ' : ''}${fmt(r)}${rate(r)}${r[4] ? ' · seen ×' + r[4] : ''}`.trim()).join(', '), lc: '9ad0ff' });
     if (cl.length) out.push({ l: 'Classic data only: ' + cl.slice(0, max || 3).map((r) => `${fmt(r)}${rate(r)}`).join(', '), lc: '8a8f98' });
-    const v = (GD && GD.vend[id]) || [];
+    const v = arr((GD && GD.vend[id]) || []).map(named);
     if (v.length) out.push({ l: 'Vendor: ' + v.slice(0, 2).map((x) => `${x[0]}${x[1] ? ' (' + x[1] + ')' : ''}${x[8] ? ' for ' + x[8] : ''}${x[5] ? '' : ' (Classic list)'}`).join(', '), lc: '9ad0ff' });
     // what it needs that its own tooltip doesn't say (the item's own reputation line is in the tooltip already):
     // red when you don't have it yet, quiet when you do

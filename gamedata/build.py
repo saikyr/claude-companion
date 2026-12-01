@@ -276,6 +276,10 @@ for k, rows in vend.items():
         if b and b['cost'] and isinstance(c, list) and len(c) == 1 and c[0][0] == 'c':
             n, _, what = b['cost'].partition(' ')
             if n.replace(',', '') == str(c[0][2]): CURRENCY.setdefault(c[0][1], what)
+# currencies the vendor pages don't name in a way the line above can match: the game's own names, from the
+# addon's saved currency list (C_CurrencyInfo, checked 1 Dec 2026, #196)
+for cid, what in ((1792, 'Honor Points'), (3402, "Merchant's Favor"), (3469, 'Tarnished Undermine Real')):
+    CURRENCY.setdefault(cid, what)
 def cost_text(c):
     parts = []
     for x in c if isinstance(c, list) else []:
