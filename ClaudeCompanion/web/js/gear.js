@@ -174,14 +174,18 @@
   const SCHOOL_NAME = { 110: 'fire', 111: 'shadow', 112: 'frost', 113: 'arcane', 114: 'nature', 115: 'holy' };
   const TREE_SCHOOL = { shadow: ['affliction'], fire: ['destruction'] };   // talent trees whose spells are that school
   // talents you have that add spell hit, read from their text at your rank: "chance to hit with spells by 3%",
-  // or "...chance to resist your Shadow spells by 8%" (counted when it names a school these weights use)
+  // "chance to hit with Shadow spells by 4%" or "...chance to resist your Shadow spells by 8%" (a named school or
+  // tree counts when these weights use it)
   function talentHit(spec, schools) {
     const out = [];
     arr(spec && spec.sp && spec.sp.traits && spec.sp.traits.trees).forEach((t) => arr(t.nodes).forEach((n) => {
       const d = String((n && n.rank > 0 && n.desc) || '');
       let m = /chance to hit with (?:all )?(?:your )?(?:melee attacks and |attacks and )?spells(?: and attacks)? by (\d+(?:\.\d+)?)%/i.exec(d);
       if (!m) {
-        const r = /chance (?:that )?(?:targets?|enemies|your target)?[^.]*?resist (?:your )?([A-Za-z, ]+?) spells by (\d+(?:\.\d+)?)%/i.exec(d);
+        // a school or tree named, either way round: "chance to hit with Shadow spells by 4%" (Forever's Shadow Focus)
+        // or "chance to resist your Shadow spells by 8%"
+        const r = /chance to hit with (?:your )?([A-Za-z, ]+?) spells by (\d+(?:\.\d+)?)%/i.exec(d) ||
+          /chance (?:that )?(?:targets?|enemies|your target)?[^.]*?resist (?:your )?([A-Za-z, ]+?) spells by (\d+(?:\.\d+)?)%/i.exec(d);
         // a talent may name a tree instead of a school (Suppression: "your Affliction spells")
         const words = (sc) => [sc].concat(TREE_SCHOOL[sc] || []);
         if (r && schools.some((sc) => words(sc).some((x) => new RegExp('\\b' + x + '\\b', 'i').test(r[1])))) m = [r[0], r[2]];
@@ -639,7 +643,11 @@
       const n = nums.length;
       const want = arr(picks[name]).map((k) => pre.find((y) => y.c.key === k)).filter(Boolean);
       const targets = want.concat(pre.filter((y) => !want.includes(y))).slice(0, n).map((y) => Object.assign({ picked: want.includes(y) }, y));
-      const alts = pre.filter((y) => !targets.some((t) => t.c.name === y.c.name)).slice(0, PRE_ALTS);
+      const others = pre.filter((y) => !targets.some((t) => t.c.name === y.c.name));
+      // what the compared gear has in the slot is always among the alternatives, however it scores, so it can be
+      // made the target in one click (#196: the Penitent's Cinch he chose and wears was 5th, behind "Show all")
+      const inUse = new Set(cur.filter((y) => y.id).map((y) => y.id));
+      const alts = others.slice(0, PRE_ALTS).concat(others.slice(PRE_ALTS).filter((y) => inUse.has(y.c.id) && !y.c.roll));
       // ---- not in game yet, raid or PvP: the best few, scored the same way, never a target
       const later = distinct(cand.later.filter((c) => fitsPre(c) && !wornIds.has(c.id) && !mine.some((m) => m.id === c.id)).map((c) => x(c)).sort((a, b) => b.s - a.s)).slice(0, LATER_MAX);
       return { name, nums, cur, weakest, blocked, ups, now, ahUps, search, targets, alts, pre, later };
@@ -778,7 +786,8 @@
     h += `<div class="toolbar"><div class="chips"><button data-gearreach="" class="${A.STATE.gearReach ? '' : 'on'}">Everything</button><button data-gearreach="1" class="${A.STATE.gearReach ? 'on' : ''}">Only what I can get now</button></div><span class="dim small">${n > 1 ? 'Your two targets are on top.' : 'Your target is on top.'} Make any other item ${n > 1 ? 'one of them' : 'your target'}.</span></div>`;
     const rest = sl.pre.filter((y) => !sl.targets.some((t) => t.c.name === y.c.name));
     const all = A.STATE.gearPreAll === sl.name;
-    const shown = sl.targets.concat(all ? rest : rest.slice(0, PRE_SHOW));
+    // the item the compared gear has there is always listed, so "Make target" is one click (#196)
+    const shown = sl.targets.concat(all ? rest : rest.slice(0, PRE_SHOW).concat(rest.slice(PRE_SHOW).filter((y) => statusOf(P, baseIds, y.c)[0] === 'done')));
     h += `<div class="table prelist"><div class="thead"><div>Item</div><div>Status</div><div class="c-num">Score</div><div></div></div>`;
     shown.forEach((y, i) => {
       const isT = i < n, [st, word] = statusOf(P, baseIds, y.c);
