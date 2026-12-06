@@ -230,9 +230,9 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
     return { before, after };
   });
   check(worldSeen.before === 'worldAh' && worldSeen.after === null, `a world drop your AH once listed is a target again (Hand of Edward the Odd: ${JSON.stringify(worldSeen)})`);
-  // hit up to the cap (spell weights): Shadow Focus 5/5 read from its text, 10 rating per 1% from the client's numbers
+  // hit up to the cap (spell weights): Shadow Focus 5/5 read from Forever's text (#199; a Holy-school talent not counted), 10 rating per 1% from the client's numbers
   const sh = sum.find((s) => s.tree === 'Shadow');
-  check(sh && sh.hit && sh.hit.talents.some((t) => t.name === 'Shadow Focus' && t.pct === 5) && sh.hit.ratingPer1Pct === 10 && sh.hit.ratingMeasured && sh.hit.capPct === 17 && !sh.hit.overCap,
+  check(sh && sh.hit && sh.hit.talents.length === 1 && sh.hit.talents.some((t) => t.name === 'Shadow Focus' && t.pct === 5) && sh.hit.ratingPer1Pct === 10 && sh.hit.ratingMeasured && sh.hit.capPct === 17 && !sh.hit.overCap,
     `Shadow: hit from Shadow Focus and gear against the raid cap (${JSON.stringify(sh && sh.hit)})`);
   check(holy && !holy.hit, 'Holy: no hit model (healing weights)');
   check(holy && holy.weightsName === 'Holy' && holy.weightsChosen === 'default for the biggest tree', 'snapshot: Holy weights, chosen by the biggest tree');
