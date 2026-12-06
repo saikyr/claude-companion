@@ -20,8 +20,11 @@ function tree(id, points) {
   for (let i = 0; i < 16; i++) {
     const rank = Math.max(0, Math.min(5, points - i * 5));
     const n = { node: id * 100 + i, x: 300 + (i % 4) * 600, y: 300 + Math.floor(i / 4) * 600, rank, max: 5, name: 'Talent ' + i, spell: 1000 + i, icon: 136223 };
-    // the Shadow tree's Shadow Focus, with its text at the rank taken (the addon saves it for talents you have)
-    if (id === 3 && i === 1) { n.name = 'Shadow Focus'; if (n.rank) n.desc = `Reduces your target's chance to resist your Shadow spells by ${n.rank}%.`; }
+    // the Shadow tree's Shadow Focus, with its text at the rank taken (the addon saves it for talents you have),
+    // in Forever's own words (#199); the Discipline tree carries the "resist" wording, which must not count for Shadow
+    // when it names another school
+    if (id === 3 && i === 1) { n.name = 'Shadow Focus'; if (n.rank) n.desc = `Improves your chance to hit with Shadow spells by ${n.rank}%.`; }
+    if (id === 1 && i === 2) { n.name = 'Holy Focus (test)'; if (n.rank) n.desc = `Reduces the chance targets resist your Holy spells by ${n.rank}%.`; }
     nodes.push(n);
   }
   return { id, nodes };
