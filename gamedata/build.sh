@@ -18,7 +18,9 @@ B=https://foreverdb.net/data
   for d in sources questguides; do mkdir -p raw/fdb/$d
     for i in $(seq 0 63); do echo "url = $B/$d/$i.json"; echo "output = raw/fdb/$d/$i.json"; done; done
 } > raw/fdb/list.txt
-curl -sf --retry 3 --parallel --parallel-max 8 -K raw/fdb/list.txt
+# each file's HTTP status, so a failure names the file instead of only curl's exit code (7 Dec: exit 22, no file named)
+curl -sS --retry 3 --parallel --parallel-max 8 -K raw/fdb/list.txt -w '%{http_code} %{url_effective}\n' > raw/fdb/status.txt
+if grep -v '^200 ' raw/fdb/status.txt; then echo "   ForeverDB: the files above didn't come back 200"; exit 1; fi
 # Forever's own enchanting recipes: the formulas it added (Enchant Necklace - Healing Power) and the reagents it changed
 # (#175). Not required: without it the pack has no fench and the app says reagents are unknown
 mkdir -p raw/fdb/professions
