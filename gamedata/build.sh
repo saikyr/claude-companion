@@ -20,8 +20,10 @@ B=https://foreverdb.net/data
 } > raw/fdb/list.txt
 # each file's HTTP status, so a failure names the file instead of only curl's exit code (7 Dec: exit 22, no file named)
 curl -sS --retry 3 --parallel --parallel-max 8 -K raw/fdb/list.txt -w '%{http_code} %{url_effective}\n' > raw/fdb/status.txt
-if grep -v '^200 ' raw/fdb/status.txt; then echo "   ForeverDB: the files above didn't come back 200; what items.json said:"
-  head -c 600 raw/fdb/items.json; echo; curl -sS -o /dev/null -D - "$B/items.json" | head -20; exit 1; fi
+# a Cloudflare challenge (since 7 Dec ForeverDB answers every file from GitHub's runners with one) is said as such
+if grep -v '^200 ' raw/fdb/status.txt; then
+  if grep -q 'challenges.cloudflare.com' raw/fdb/items.json 2>/dev/null; then echo "   ForeverDB: Cloudflare asks this machine to pass a browser challenge; it can't be fetched from here"; fi
+  echo "   ForeverDB: the files above didn't come back 200"; exit 1; fi
 # Forever's own enchanting recipes: the formulas it added (Enchant Necklace - Healing Power) and the reagents it changed
 # (#175). Not required: without it the pack has no fench and the app says reagents are unknown
 mkdir -p raw/fdb/professions
