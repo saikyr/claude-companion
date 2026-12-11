@@ -1605,7 +1605,7 @@
     if (!B.scan) return '<div class="empty">No full scan yet: open the AH in game, press <b>Claude scan</b>, then Sync.</div>';
     const pct = (x) => (x == null ? '–' : Math.round(x * 100) + '%');
     const C = B.cadence || {};
-    const cadence = C.sellersHidden ? 'The game showed no sellers in this scan, so a sale can\'t be told from a relist: how fast items sell isn\'t measured.'
+    const cadence = C.sellersHidden ? `The game showed who listed ${C.sellers ? `only ${C.sellers.toLocaleString()} of the ${C.listings.toLocaleString()} listings` : 'none of the listings'} in this scan, so a sale can't be told from a seller cancelling: how fast items sell isn't measured.`
       : C.measures ? `How fast items sell is measured from this scan and the one ${C.gapHours} h before it (at least: the further apart, the fewer sales can be seen).`
       : C.gapHours != null ? `How fast items sell needs two full scans less than 12 hours apart (a long auction can run out in that time): your last two were ${C.gapHours} h apart. Scanning 3 or 4 times a day measures it.`
       : 'How fast items sell is measured from two full scans less than 12 hours apart: scan again within 12 hours.';
