@@ -176,8 +176,9 @@
     });
     // how far apart the scans are: probable sales need two scans less than 12 h apart
     out.cadence = { compared: ls.compared || null, gapHours: ls.compared ? +((ls.t - ls.compared) / 3600).toFixed(1) : null, measures: !!(ls.compared && ls.t - ls.compared < VOLUME_GAP),
-      // the game showed no sellers: a sale can't be told from a cancel and relist, so none are counted
-      sellersHidden: !!(ls.listings && !ls.sellers) };
+      // the game showed (almost) no sellers: a sale can't be told from a cancel and relist, so none are counted. Forever's
+      // full scan showed 3 sellers in 252,398 listings (11 Dec, #203), so "hidden" is under 1% shown, not only none
+      sellersHidden: !!(ls.listings && (ls.sellers || 0) < ls.listings * 0.01), sellers: ls.sellers == null ? null : ls.sellers, listings: ls.listings || null };
     out.volume = entries.map(([, p], i) => { const v = volume(hists[i]); return v && Object.assign({ id: p.id, name: p.name || '#' + p.id }, v); })
       .filter((v) => v && v.sold > 0).sort((a, b) => b.perDay - a.perDay);
     out.rows.forEach((r) => { r.offered = (out.rules.find((x) => x.id === r.rule) || {}).offered; });

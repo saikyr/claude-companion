@@ -430,7 +430,7 @@ local function Sliced(first, last, step, done, every)
 end
 
 local function Row(by, i, missing)
-    local name, _, count, quality, _, _, _, _, _, buyout, _, _, _, owner, _, _, itemID, all = Call(AH.GetReplicateItemInfo, i)
+    local name, _, count, quality, _, _, _, _, _, buyout, _, _, _, owner, ownerFull, _, itemID, all = Call(AH.GetReplicateItemInfo, i)
     count, buyout, itemID, all, name = Clean(count), Clean(buyout), Clean(itemID), Clean(all), Clean(name)
     if not (itemID and buyout and buyout > 0 and count and count > 0) then return end
     local suffix, roll
@@ -454,7 +454,11 @@ local function Row(by, i, missing)
         if not scan.bandMin or band < scan.bandMin then scan.bandMin = band end
         if not scan.bandMax or band > scan.bandMax then scan.bandMax = band end
     end
-    local seller = SellerHash(Clean(owner))
+    -- the seller: Forever's full scan leaves it out on nearly every listing (3 of 252,398 on 11 Dec, #203); the
+    -- full name is read too where the short one is missing
+    owner = Clean(owner)
+    if owner == "" then owner = nil end
+    local seller = SellerHash(owner or Clean(ownerFull))
     local function add(key, sfx, keepListing)
         local b = by[key]
         if not b then b = { id = itemID, suffix = sfx, units = {}, list = {}, qty = 0, n = 0, name = name, q = Clean(quality) }; by[key] = b end
