@@ -181,6 +181,8 @@
       sellersHidden: !!(ls.listings && (ls.sellers || 0) < ls.listings * 0.01), sellers: ls.sellers == null ? null : ls.sellers, listings: ls.listings || null };
     out.volume = entries.map(([, p], i) => { const v = volume(hists[i]); return v && Object.assign({ id: p.id, name: p.name || '#' + p.id }, v); })
       .filter((v) => v && v.sold > 0).sort((a, b) => b.perDay - a.perDay);
+    // sellers hidden: the few sales seen would read as the item's volume, so none is shown
+    if (out.cadence.sellersHidden) { out.volume = []; out.rows.forEach((r) => { r.volume = null; }); }
     out.rows.forEach((r) => { r.offered = (out.rules.find((x) => x.id === r.rule) || {}).offered; });
     const ORDER = { vendor: 0, disenchant: 1, resell: 2, dip: 3, thin: 4 };
     out.rows.sort((a, b) => (b.offered - a.offered) || ORDER[a.rule] - ORDER[b.rule] || b.net - a.net);
