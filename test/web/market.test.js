@@ -208,6 +208,10 @@ check(M.buyList(ctxOf({ '5:1': rec(5, [50, 50, 50, 50, 50, 50]) }, { vsell: { 5:
   check(Array.isArray(none.volume) && none.volume.length === 0 && none.cadence === null, 'no full scan yet: an empty volume list (the snapshot slices it)');
   const hid = M.buyList(ctxOf({ 700: p }, { ctx: { lastScan: Object.assign({}, lastScan, { compared: lastScan.t - 6 * 3600, listings: 100, sellers: 0 }) } }));
   check(hid.cadence.sellersHidden, 'cadence: a scan that showed no sellers says sales are not measured');
+  const few = M.buyList(ctxOf({ 700: p }, { ctx: { lastScan: Object.assign({}, lastScan, { compared: lastScan.t - 6 * 3600, listings: 252398, sellers: 3 }) } }));
+  check(few.cadence.sellersHidden && few.cadence.sellers === 3 && few.volume.length === 0, 'cadence: 3 sellers shown in 252,398 listings (Forever, #203) counts as hidden too, and no volume is shown');
+  const shown = M.buyList(ctxOf({ 700: p }, { ctx: { lastScan: Object.assign({}, lastScan, { compared: lastScan.t - 6 * 3600, listings: 100, sellers: 60 }) } }));
+  check(!shown.cadence.sellersHidden, 'cadence: sellers shown on most listings measure sales');
   const B = M.buyList(ctxOf({ 700: p }, { vsell: { 700: 200 }, ctx: { lastScan: Object.assign({}, lastScan, { compared: lastScan.t - 6 * 3600 }) } }));
   check(B.volume.length === 1 && B.volume[0].id === 700 && rowsOf(B, 'vendor')[0].volume.perDay === 20, 'volume: in the buy list rows and its own list');
   check(B.cadence.measures && B.cadence.gapHours === 6, 'cadence: two scans 6 h apart measure sales');

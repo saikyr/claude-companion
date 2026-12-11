@@ -1012,6 +1012,14 @@ do -- probable sales between two full scans (#116): a listing gone before its ti
   rows = { { id = 14047, name = "Runecloth", u = 3000, c = 10, b = 3, s = "Gus" } }
   scanAt(t1 + 5 * 3600)
   check(c.ah.lastScan.neutral and ClaudeCompanionDB.ahListings[house .. "|neutral"] and rc.obs[#rc.obs].sold == nil, "Booty Bay: its own listings, nothing to compare against yet")
+  -- the short seller name empty but the full one given (#203): the full one tells the seller
+  AHm.GetReplicateItemInfo = function(i) local r = rows[i + 1]
+    return r.name, 1, r.c, 1, true, 40, 0, 1, 1, r.u * r.c, 0, false, nil, "", r.s, 0, r.id, true end
+  rows = { { id = 14047, name = "Runecloth", u = 2900, c = 10, b = 3, s = "Gus" } }
+  scanAt(t1 + 6 * 3600)
+  local g = rc.obs[#rc.obs]
+  check(c.ah.lastScan.sellers == 1 and g.relisted == 10 and g.sold == 0 and g.unknown == 0, "an empty short seller name: the full name tells Gus's undercut from a sale (relisted " .. tostring(g.relisted) .. ", sold " .. tostring(g.sold) .. ")")
+  AHm.GetReplicateItemInfo = oldInfo2
   GetSubZoneText = oldSub
   Enum.AuctionHouseTimeLeftBand = nil
   AHm.GetReplicateItemLink = oldLink
