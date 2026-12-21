@@ -36,8 +36,10 @@ EQUIP = [
     (r'healing done by magical spells and effects by up to (\d+)', lambda m: {41: int(m[1])}),
     (r'Increases damage done by magical spells and effects by up to (\d+)', lambda m: {42: int(m[1])}),
     (r'damage done by (\w+) spells and effects by up to (\d+)', lambda m: {SCHOOL[m[1]]: int(m[2])} if m[1] in SCHOOL else None),
-    (r'[Rr]estores (\d+) mana per 5 sec', lambda m: {43: int(m[1])}),
-    (r'[Rr]estores (\d+) health per 5 sec', lambda m: {46: int(m[1])}),
+    (r'(?i)restores (\d+) mana per 5 sec', lambda m: {43: int(m[1])}),
+    (r'(?i)restores (\d+) health per 5 sec', lambda m: {46: int(m[1])}),
+    # since Dec 2026 endgametools capitalises some words ("Restores 2 Mana per 5 sec.", "Dodge", "Block Value",
+    # "Your spells pierce 10 Magical Resistance"), which read as nothing and cost Charstone Dirk its mp5
     # the client writes these % lines in either case ("Critical Strike with Spells": Eye of the Beast), so they
     # alone ignore case; ranged-only hit ("with ranged weapons") has no stat of its own and stays unparsed
     (r'(?i)critical strike with spells by ([\d.]+)%', lambda m: {21: float(m[1])}),
@@ -46,12 +48,13 @@ EQUIP = [
     (r'chance to hit with spells by ([\d.]+)%', lambda m: {18: float(m[1])}),
     (r'chance to hit by ([\d.]+)%', lambda m: {117: float(m[1])}),
     (r'magical resistances of your spell targets by (\d+)', lambda m: {47: int(m[1])}),
+    (r'(?i)your spells pierce (\d+) magical resistance', lambda m: {47: int(m[1])}),
     (r'^Equip: \+(\d+) Attack Power\.?$', lambda m: {38: int(m[1])}),
     (r'Increased Defense \+(\d+)', lambda m: {12: int(m[1])}),
-    (r'chance to dodge an attack by ([\d.]+)%', lambda m: {118: float(m[1])}),
-    (r'chance to parry an attack by ([\d.]+)%', lambda m: {119: float(m[1])}),
-    (r'chance to block attacks with a shield by ([\d.]+)%', lambda m: {120: float(m[1])}),
-    (r'block value of your shield by (\d+)', lambda m: {48: int(m[1])}),
+    (r'(?i)chance to dodge an attack by ([\d.]+)%', lambda m: {118: float(m[1])}),
+    (r'(?i)chance to parry an attack by ([\d.]+)%', lambda m: {119: float(m[1])}),
+    (r'(?i)chance to block attacks with a shield by ([\d.]+)%', lambda m: {120: float(m[1])}),
+    (r'(?i)block value of your shield by (\d+)', lambda m: {48: int(m[1])}),
 ]
 LINE = [
     (r'^\+(\d+) (Agility|Strength|Intellect|Spirit|Stamina)$', lambda m: {BASE[m[2]]: int(m[1])}),
