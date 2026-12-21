@@ -144,7 +144,8 @@ for iid in sorted(all_ids):
     qr, fd, eg = Q['item'].get(str(iid)), FDB_ITEMS.get(iid) or {}, EGT.get(str(iid))
     name = f(qr, 1) or fd.get('n') or (eg and None) or ''
     if not name: continue
-    cls = f(qr, 12) if qr else fd.get('c')
+    # QuestieDB's class, else ForeverDB's: QuestieDB has rows with no class (Pattern: Nightscape Cloak, 21 Dec)
+    cls = f(qr, 12) if qr and f(qr, 12) is not None else fd.get('c')
     row = [name, fd.get('q', 1), f(qr, 9) or fd.get('il') or 0, f(qr, 10) or fd.get('rl') or 0, fd.get('inv', 0),
            fd.get('ic'), fd.get('sell', 0), fd.get('b', 0), [], cls, [], '', f(qr, 13) if qr else fd.get('sc')]
     if eg:
