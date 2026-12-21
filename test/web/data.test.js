@@ -75,6 +75,11 @@ test('random-suffix rolls: >1,000 bases, each a pack item, each roll a known suf
   const bad = Object.entries(SFX.items).filter(([id, rolls]) => !GD.items[id] || rolls.some(([i, st]) => !SFX.names[i] || st.some(([s]) => !GD.stat[s])));
   assert.strictEqual(bad.length, 0, bad.slice(0, 3).map((x) => x[0]).join(', '));
 });
+test('random-suffix rolls keep their spell lines (Elegant Mantle of Healing: healing and spell damage)', () => {
+  // the pages wrote "+44 Healing" until Dec 2026 and the tooltip's own sentence since; both read the same
+  const heal = SFX.names.indexOf('of Healing'), rolls = (SFX.items['10210'] || []).filter(([i]) => i === heal);
+  assert.ok(rolls.length && rolls.every(([, st]) => st.some(([s]) => s === 41) && st.some(([s]) => s === 42)), JSON.stringify(rolls));
+});
 test('random-suffix bases are named without a roll ("Elegant Mantle", not "Elegant Mantle of the Owl")', () => {
   // 3 on 30 Nov (Jagged Knives of Agility and two more: the game's own names); 1,554 on 21 Dec, when a source named them with a roll
   const bad = Object.keys(SFX.items).filter((id) => GD.items[id] && SFX.names.some((n) => GD.items[id][0].endsWith(' ' + n)));

@@ -61,8 +61,25 @@ NAMES = {
     'Fire Spell Damage': 110, 'Shadow Spell Damage': 111, 'Frost Spell Damage': 112, 'Arcane Spell Damage': 113,
     'Nature Spell Damage': 114, 'Holy Spell Damage': 115,
 }
-PCT = [(r'chance to dodge an attack by (\d+)%', 118), (r'chance to parry an attack by (\d+)%', 119),
-       (r'chance to block attacks with a shield by (\d+)%', 120), (r'critical strike by (\d+)%', 116), (r'chance to hit by (\d+)%', 117)]
+PCT = [(r'(?i)chance to dodge an attack by (\d+)%', 118), (r'(?i)chance to parry an attack by (\d+)%', 119),
+       (r'(?i)chance to block attacks with a shield by (\d+)%', 120), (r'(?i)critical strike by (\d+)%', 116)]
+SCHOOL = {'fire': 110, 'shadow': 111, 'frost': 112, 'arcane': 113, 'nature': 114, 'holy': 115}
+# since 21 Dec the pages write a suffix's spell lines as the item tooltip does, in lower case ("increases damage and
+# healing done by magical spells and effects by up to 4."), where they wrote "+4 Spell Power" before; read both
+LINES = [
+    (r'(?i)^increases damage and healing done by magical spells and effects by up to (\d+)\.?$', lambda m: [[45, int(m[1])]]),
+    (r'(?i)^increases healing done by up to (\d+) and damage done by up to (\d+) for all magical spells and effects\.?$',
+     lambda m: [[41, int(m[1])], [42, int(m[2])]]),
+    (r'(?i)^increases healing done by magical spells and effects by up to (\d+)\.?$', lambda m: [[41, int(m[1])]]),
+    (r'(?i)^increases damage done by magical spells and effects by up to (\d+)\.?$', lambda m: [[42, int(m[1])]]),
+    (r'(?i)^increases damage done by (fire|shadow|frost|arcane|nature|holy) spells and effects by up to (\d+)\.?$',
+     lambda m: [[SCHOOL[m[1].lower()], int(m[2])]]),
+    (r'(?i)^increased defense \+(\d+)\.?$', lambda m: [[12, int(m[1])]]),
+    (r'(?i)^restores (\d+) mana per 5 sec\.?$', lambda m: [[43, int(m[1])]]),
+    (r'(?i)^restores (\d+) health per 5 sec\.?$', lambda m: [[46, int(m[1])]]),
+    # Forever's hit rating, written as a percentage by its newest client: 10 rating per 1% (gamedata/egt_parse.py)
+    (r'(?i)chance to hit by ([\d.]+)%', lambda m: [[31, round(float(m[1]) * 10)]]),
+]
 unread = {}
 
 
@@ -72,6 +89,10 @@ def stats(text):
         m = re.fullmatch(r'\+(\d+) (.+?)\.?', part)
         if m and m[2] in NAMES:
             out.append([NAMES[m[2]], int(m[1])])
+            continue
+        got = next((fn(mm) for rx, fn in LINES for mm in [re.search(rx, part)] if mm), None)
+        if got:
+            out.extend(got)
             continue
         hit = next(((sid, int(mm[1])) for rx, sid in PCT for mm in [re.search(rx, part)] if mm), None)
         if hit:
