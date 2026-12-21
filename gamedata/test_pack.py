@@ -52,6 +52,9 @@ check(len(b3) < 3 or (dict(map(tuple, b3[2])) == {45: 18} and b4[2] == []), f'se
 check(st(17710).get(41) == 116 and st(17710).get(42) == 38 and st(17710).get(43) == 2 and st(17710).get(5) == 11,
       f'Charstone Dirk stats {st(17710)}')
 check(it['17710'][11] == 'e', 'Charstone Dirk tooltip comes from endgametools')
+# Forever's client writes its hit rating as "Improves your chance to hit by 1.0%" since Dec 2026: read back as
+# 10 hit rating, which counts for spells (Diana's Pearl Necklace, a Shadow BiS pick, test/web/bis-lists.test.js)
+check(st(22403).get(31) == 10 and 117 not in st(22403), f"Diana's Pearl Necklace has 10 hit rating {st(22403)}")
 # a lower-case "+1% spell crit" line is read (#123): Eye of the Beast, "Critical Strike with Spells by 1%"
 check(st(13968).get(21) == 1, f'Eye of the Beast has 1% spell crit {st(13968)}')
 # Forever's own T0.5 pieces keep their ForeverDB stats when endgametools has no page (Virtuous Epaulets)
