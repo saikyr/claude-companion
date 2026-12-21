@@ -81,7 +81,7 @@ test('random-suffix rolls keep their spell lines (Elegant Mantle of Healing: hea
   assert.ok(rolls.length && rolls.every(([, st]) => st.some(([s]) => s === 41) && st.some(([s]) => s === 42)), JSON.stringify(rolls));
 });
 test('random-suffix bases are named without a roll ("Elegant Mantle", not "Elegant Mantle of the Owl")', () => {
-  // 3 on 30 Nov (Jagged Knives of Agility and two more: the game's own names); 1,554 on 21 Dec, when a source named them with a roll
+  // 3 on 30 Nov (Jagged Knives of Agility and two more, which ForeverDB names without the roll); 1,554 on 21 Dec, when a source named them with a roll
   const bad = Object.keys(SFX.items).filter((id) => GD.items[id] && SFX.names.some((n) => GD.items[id][0].endsWith(' ' + n)));
   assert.ok(bad.length <= 10, `${bad.length}: ` + bad.slice(0, 5).map((id) => GD.items[id][0]).join(', '));
 });

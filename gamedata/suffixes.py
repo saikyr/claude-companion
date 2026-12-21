@@ -61,8 +61,8 @@ NAMES = {
     'Fire Spell Damage': 110, 'Shadow Spell Damage': 111, 'Frost Spell Damage': 112, 'Arcane Spell Damage': 113,
     'Nature Spell Damage': 114, 'Holy Spell Damage': 115,
 }
-PCT = [(r'(?i)chance to dodge an attack by (\d+)%', 118), (r'(?i)chance to parry an attack by (\d+)%', 119),
-       (r'(?i)chance to block attacks with a shield by (\d+)%', 120), (r'(?i)critical strike by (\d+)%', 116)]
+PCT = [(r'(?i)chance to dodge an attack by ([\d.]+)%', 118), (r'(?i)chance to parry an attack by ([\d.]+)%', 119),
+       (r'(?i)chance to block attacks with a shield by ([\d.]+)%', 120), (r'(?i)critical strike by ([\d.]+)%', 116)]
 SCHOOL = {'fire': 110, 'shadow': 111, 'frost': 112, 'arcane': 113, 'nature': 114, 'holy': 115}
 # since 21 Dec the pages write a suffix's spell lines as the item tooltip does, in lower case ("increases damage and
 # healing done by magical spells and effects by up to 4."), where they wrote "+4 Spell Power" before; read both
@@ -94,7 +94,7 @@ def stats(text):
         if got:
             out.extend(got)
             continue
-        hit = next(((sid, int(mm[1])) for rx, sid in PCT for mm in [re.search(rx, part)] if mm), None)
+        hit = next(((sid, float(mm[1])) for rx, sid in PCT for mm in [re.search(rx, part)] if mm), None)
         if hit:
             out.append(list(hit))
             continue
