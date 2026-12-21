@@ -46,7 +46,10 @@ EQUIP = [
     (r'(?i)critical strike with melee and ranged attacks by ([\d.]+)%', lambda m: {116: float(m[1])}),
     (r'critical strike by ([\d.]+)%', lambda m: {116: float(m[1])}),
     (r'chance to hit with spells by ([\d.]+)%', lambda m: {18: float(m[1])}),
-    (r'chance to hit by ([\d.]+)%', lambda m: {117: float(m[1])}),
+    # Forever's client (build 1.60.1.71542, Dec 2026) writes its hit rating as a percentage, 10 rating per 1%
+    # (339 of 339 items read "Increases your hit by 10" on 30 Nov and "...chance to hit by 1.0%" on 21 Dec), and
+    # that rating counts for spells and attacks alike, so it is read back as the rating (31), not as melee-only hit
+    (r'chance to hit by ([\d.]+)%', lambda m: {31: round(float(m[1]) * 10)}),
     (r'magical resistances of your spell targets by (\d+)', lambda m: {47: int(m[1])}),
     (r'(?i)your spells pierce (\d+) magical resistance', lambda m: {47: int(m[1])}),
     (r'^Equip: \+(\d+) Attack Power\.?$', lambda m: {38: int(m[1])}),

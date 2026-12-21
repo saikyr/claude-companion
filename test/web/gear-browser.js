@@ -280,7 +280,8 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
   check(craft.some((l) => /^Crafted \(Blacksmithing\) · Recipe: Plans: Dark Iron Reaver \(skill 300\), sold by Lokhtos Darkbargainer, Blackrock Depths$/.test(l)),
     'crafted item: its recipe and where the recipe is sold (' + craft.join(' | ') + ')');
   check(craft.includes('Needs Honored with Thorium Brotherhood for Plans: Dark Iron Reaver (you: none)'), "crafted item: the recipe's reputation, with yours");
-  check(craft.includes('Needs Blacksmithing 320 to craft it (you: none)'), 'crafted item: the skill to craft it');
+  // the skill is the item page's "Requires Blacksmithing (N)": 320 until Dec 2026, 300 since (endgametools)
+  check(craft.some((l) => /^Needs Blacksmithing 3[02]0 to craft it \(you: none\)$/.test(l)), 'crafted item: the skill to craft it (' + craft.join(' | ') + ')');
   // its tools and place, learned or not (#145; pack recipes, Classic data): on the item, on its recipe, on the tool
   check(craft.includes('To craft it: needs Blacksmith Hammer at The Black Anvil (Classic data)'), 'crafted item: the tools and place its recipe needs');
   const plans = await page.evaluate(() => window.CC.api.gdSourceLines(17059).map((l) => l.l));
@@ -325,12 +326,15 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
   check(/^Quest: Superior Armaments of Battle - Friend of the Dawn, Quartermaster Miranda Breechlock, Eastern Plaguelands, for 30 Insignias of the Dawn and 30 Insignias of the Crusade, one of 6 items \(3 more quests give it\)$/.test(pie.line || ''),
     'a quest reward\'s where: the easiest quest, its giver, its cost (' + pie.line + ')');
 
-  // a vendor on your side sells it (#157): Deliana in Dun Morogh sells the Virtuous pieces a set container also gives;
+  // a vendor on your side sells it (#157): Deliana in Ironforge sells the Virtuous pieces a set container also gives
+  // (ForeverDB placed her in Dun Morogh until Dec 2026); wherever the plan lists it (an upgrade, a pre-BiS pick or one
+  // of its alternatives) it says where to buy it;
   // the item is a vendor item, with where to buy it (the price once the pack has it)
   const vir = await page.evaluate(() => ({ line: window.CC.api.buyLine(226955),
     ups: window.CC.snapshot().gear.flatMap((g) => (g.upgrades || []).filter((u) => u.id === 226955).map((u) => [u.source, u.where])
-      .concat((g.preBis || []).filter((u) => u.id === 226955).map((u) => ['vendor', u.where]))) }));   // preBis entries carry no source
-  check(/^Buy: Deliana, Dun Morogh, /.test(vir.line || '') && vir.ups.length && vir.ups.every(([src, w]) => src === 'vendor' && w === vir.line),
+      .concat((g.preBis || []).filter((u) => u.id === 226955).map((u) => ['vendor', u.where]))
+      .concat((g.preBis || []).flatMap((u) => (u.alternatives || []).filter((x) => x.id === 226955).map((x) => ['vendor', x.where])))) }));   // preBis entries carry no source
+  check(/^Buy: Deliana, (Ironforge|Dun Morogh), /.test(vir.line || '') && vir.ups.length && vir.ups.every(([src, w]) => src === 'vendor' && w === vir.line),
     'an item a vendor on your side sells: Buy, the vendor, where, the price (' + JSON.stringify(vir) + ')');
   // best from what you own (#149): never worse than the set it is compared with (the set's items count even when the
   // saved bags and bank don't list them); an item the game hadn't loaded when it saved is scored from the pack for
