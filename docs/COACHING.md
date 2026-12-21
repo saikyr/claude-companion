@@ -223,7 +223,9 @@ Once a week (scheduled task trig_01Fgs699TU9RbeG7RdsGQGvm, Mondays 04:23 UTC, in
 audit reads the project chat for the 7 days before, lists every correction in a table, saves it as
 `/mnt/project-files/audit/<from date>.md`, and runs `python3 tools/audit.py <log.md>`. That prints the count for each cause per 100 of his messages, next to
 the baseline (12 to 22 Nov, before this foundation was rebuilt: `docs/audit-baseline.json`). A cause that
-rises is a rule that isn't holding, and the fix is a mechanism (data, a check, a card), not another rule.
+rises is a rule that isn't holding, and the fix is a mechanism (data, a check, a card), not another rule. A week in
+which he sent no messages is logged as `His messages: 0` and `No corrections.`; the tool reports it as
+"no messages, nothing to compare", with no rates.
 The audit reports to the coordinator: the totals, the causes that rose and fell, and for each cause that
 rose one mechanism. The audit runs in the coaching project (it reads that project's chat), so it makes a
 card fix through the gate itself, and files every code mechanism as a `from-coaching` issue for the build
