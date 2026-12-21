@@ -13,7 +13,8 @@ is a rule that isn't holding.
                                                     print a baseline file (counts only, no quotes)
 
 A week with no corrections says so with a line "No corrections." (a log with no rows is refused
-otherwise). A | inside a quote is written \|.
+otherwise). A week in which he sent no messages is "His messages: 0" with "No corrections.": it is
+reported as "no messages, nothing to compare", with no rates (#205). A | inside a quote is written \|.
 """
 import argparse, datetime, json, os, re, sys
 
@@ -55,7 +56,6 @@ def parse(text):
         if m:
             if 'messages' in header: problems.append(f'line {i}: a second "His messages" line')
             header['messages'] = int(m.group(1))
-            if header['messages'] <= 0: problems.append(f'line {i}: his message count must be more than 0')
             continue
         if line.strip() == 'No corrections.': empty = True; continue
         if not ROW.match(line):
@@ -87,6 +87,8 @@ def parse(text):
     nums = [r['n'] for r in rows]
     if len(set(nums)) != len(nums): problems.append('row numbers repeat')
     if not rows and not empty: problems.append('no correction rows: write "No corrections." if the week had none')
+    if header.get('messages') == 0 and (rows or not empty):
+        problems.append('his message count is 0: only a week with "No corrections." can have no messages (#205)')
     if header.get('messages') and len(rows) > header['messages']: problems.append('more corrections than messages')
     return header, rows, problems
 
@@ -104,6 +106,9 @@ def counts(rows):
 def report(header, rows, base):
     primary, anyc = counts(rows)
     msgs = header['messages']
+    if msgs == 0:   # a quiet week: nothing to compare (#205)
+        return {'period': header['period'], 'messages': 0, 'corrections': 0, 'per100': None, 'top': 0,
+                'causes': [], 'rose': [], 'fell': [], 'quiet': True}
     rate = lambda n, m: 100 * n / m
     out = {'period': header['period'], 'messages': msgs, 'corrections': len(rows), 'per100': round(rate(len(rows), msgs), 1),
            'top': sum(r['top'] for r in rows), 'causes': [], 'rose': [], 'fell': []}
@@ -152,6 +157,8 @@ def main(argv):
     base = json.load(open(BASELINE, encoding='utf-8')) if os.path.exists(BASELINE) else None
     r = report(header, rows, base)
     if a.json: print(json.dumps(r, indent=1)); return 0
+    if r.get('quiet'):
+        print(f"{r['period'][0]} to {r['period'][1]}: no messages, nothing to compare"); return 0
     b = r.get('baseline')
     dash = lambda v: '-' if v is None else v
     print(f"{r['period'][0]} to {r['period'][1]}: {r['corrections']} corrections in {r['messages']} messages "
