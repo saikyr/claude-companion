@@ -29,7 +29,8 @@ test('items: >25,000, >10,000 with Forever client tooltips', () => {
 test('quests: >6,000, each giver and turn-in names an NPC or object', () => {
   assert.ok(n(GD.quests) > 6000);
   const bad = Object.entries(GD.quests).filter(([, q]) => [].concat(q.from || [], q.to || []).some((w) => !w[1]));
-  assert.strictEqual(bad.length, 0, bad.slice(0, 3).map((x) => x[0]).join(', '));
+  assert.strictEqual(bad.length, 0, bad.slice(0, 3).map(([id, rs]) => `${id} ${JSON.stringify(rs)}: ` +
+    rs.map(([r]) => JSON.stringify((GD.items[r] || []).slice(0, 10))).join(' ')).join('; '));
 });
 test('NPCs: >15,000 with name, levels and rank; quest givers are in the NPC table', () => {
   assert.ok(n(GD.npcs) > 15000, n(GD.npcs));
@@ -55,7 +56,8 @@ test('recipes and reputation gates: crafted items name their recipe item, factio
   assert.strictEqual(JSON.stringify(GD.teach[17015]), '[[17059,300]]');                       // Dark Iron Reaver <- Plans: Dark Iron Reaver
   assert.strictEqual(JSON.stringify(GD.req[17059]), '["Thorium Brotherhood",6]');              // the plans need Honored (#129)
   const bad = Object.entries(GD.teach).filter(([id, rs]) => !GD.items[id] || rs.some(([r]) => !GD.items[r] || GD.items[r][9] !== 9));   // the recipe is a Recipe-class item
-  assert.strictEqual(bad.length, 0, bad.slice(0, 3).map((x) => x[0]).join(', '));
+  assert.strictEqual(bad.length, 0, bad.slice(0, 3).map(([id, rs]) => `${id} ${JSON.stringify(rs)}: ` +
+    rs.map(([r]) => JSON.stringify((GD.items[r] || []).slice(0, 10))).join(' ')).join('; '));
   assert.ok(Object.values(GD.req).every(([f, st]) => f && st >= 5 && st <= 8));
 });
 
@@ -72,7 +74,8 @@ test('icons.js: >30,000 icons, only real icon names', () => {
 test('random-suffix rolls: >1,000 bases, each a pack item, each roll a known suffix and stat', () => {
   assert.ok(SFX && SFX.names.length > 30 && n(SFX.items) > 1000);
   const bad = Object.entries(SFX.items).filter(([id, rolls]) => !GD.items[id] || rolls.some(([i, st]) => !SFX.names[i] || st.some(([s]) => !GD.stat[s])));
-  assert.strictEqual(bad.length, 0, bad.slice(0, 3).map((x) => x[0]).join(', '));
+  assert.strictEqual(bad.length, 0, bad.slice(0, 3).map(([id, rs]) => `${id} ${JSON.stringify(rs)}: ` +
+    rs.map(([r]) => JSON.stringify((GD.items[r] || []).slice(0, 10))).join(' ')).join('; '));
 });
 
 // ---------------------------------------------------------------- hand-kept rules
@@ -139,8 +142,11 @@ test('the app links to Forever sites, never Wowhead (only its icon image CDN)', 
   for (const f of files) fs.readFileSync(path.join(WEB, f), 'utf8').split('\n').forEach((l, i) => {
     if (/wowhead\.com|wowhead/i.test(l.replace(/wow\.zamimg\.com\/images\/wow\/icons/g, '')) && !/^\s*\/\//.test(l)) hits.push(`${f}:${i + 1}`);
   });
-  for (const f of ['data/gamedata.js', 'data/suffixes.js']) if (/wowhead/i.test(fs.readFileSync(path.join(WEB, f), 'utf8'))) hits.push(f);
-  assert.strictEqual(hits.length, 0, hits.join(', '));
+  for (const f of ['data/gamedata.js', 'data/suffixes.js']) {
+    const t = fs.readFileSync(path.join(WEB, f), 'utf8'), re = /wowhead/gi; let m, k = 0;
+    while ((m = re.exec(t)) && k++ < 3) hits.push(`${f}: ...${t.slice(Math.max(0, m.index - 120), m.index + 60)}...`);
+  }
+  assert.strictEqual(hits.length, 0, hits.join('\n'));
 });
 
 // ---------------------------------------------------------------- freshness (a note, not a failure)
