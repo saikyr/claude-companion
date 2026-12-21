@@ -204,3 +204,6 @@ out['_missing'] = missing
 json.dump(out, open(OUT, 'w'), separators=(',', ':'), ensure_ascii=False)
 un = [l for k, v in out.items() if k != '_missing' for l in v['unparsed']]
 print(f'parsed {len(out) - 1}, missing/not-an-item {len(missing)}, equip lines not turned into stats {len(un)}')
+# the most common unread lines, so a wording change on endgametools shows in the build log (21 Dec: 705 -> 1616)
+from collections import Counter
+print('equip lines not turned into stats, most common:', json.dumps(Counter(re.sub(r'\d+(\.\d+)?', 'N', l) for l in un).most_common(40)))
