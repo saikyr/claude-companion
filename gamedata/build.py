@@ -143,6 +143,15 @@ all_ids = set(int(k) for k in Q['item']) | set(FDB_ITEMS)
 for iid in sorted(all_ids):
     qr, fd, eg = Q['item'].get(str(iid)), FDB_ITEMS.get(iid) or {}, EGT.get(str(iid))
     name = f(qr, 1) or fd.get('n') or (eg and None) or ''
+    # a random-suffix base is named without a suffix ("Elegant Mantle"); since 21 Dec one source names 1,553 of them
+    # with one roll ("Elegant Mantle of the Owl"): when the two names differ only by an " of ..." ending, the
+    # shorter is the base's name
+    n2 = fd.get('n')
+    if qr and f(qr, 1) and n2 and n2 != f(qr, 1):
+        a_, b_ = sorted((f(qr, 1), n2), key=len)
+        if b_.startswith(a_ + ' of '):
+            cov['name_without_roll_from_' + ('foreverdb' if a_ == n2 else 'questie')] += 1
+            name = a_
     if not name: continue
     # QuestieDB's class, else ForeverDB's: QuestieDB has rows with no class (Pattern: Nightscape Cloak, 21 Dec)
     cls = f(qr, 12) if qr and f(qr, 12) is not None else fd.get('c')
