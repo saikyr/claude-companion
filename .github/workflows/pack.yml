@@ -37,6 +37,17 @@ jobs:
           python3 -I gamedata/test_pack.py ClaudeCompanion/web/data/gamedata.js
           python3 -I tools/make-drops.py --check
           node test/web/data.test.js
+      # a failed check leaves the built pack for a week so the cause can be read from it, not guessed
+      - name: Keep the built pack when a check fails
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pack-${{ github.run_id }}
+          path: |
+            ClaudeCompanion/web/data/gamedata.js
+            ClaudeCompanion/web/data/suffixes.js
+            gamedata/COVERAGE.md
+          retention-days: 7
       - name: Push the branch and start its checks
         env:
           GH_TOKEN: ${{ github.token }}
