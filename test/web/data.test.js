@@ -29,8 +29,7 @@ test('items: >25,000, >10,000 with Forever client tooltips', () => {
 test('quests: >6,000, each giver and turn-in names an NPC or object', () => {
   assert.ok(n(GD.quests) > 6000);
   const bad = Object.entries(GD.quests).filter(([, q]) => [].concat(q.from || [], q.to || []).some((w) => !w[1]));
-  assert.strictEqual(bad.length, 0, bad.slice(0, 3).map(([id, rs]) => `${id} ${JSON.stringify(rs)}: ` +
-    rs.map(([r]) => JSON.stringify((GD.items[r] || []).slice(0, 10))).join(' ')).join('; '));
+  assert.strictEqual(bad.length, 0, bad.slice(0, 3).map((x) => x[0]).join(', '));
 });
 test('NPCs: >15,000 with name, levels and rank; quest givers are in the NPC table', () => {
   assert.ok(n(GD.npcs) > 15000, n(GD.npcs));
@@ -74,8 +73,7 @@ test('icons.js: >30,000 icons, only real icon names', () => {
 test('random-suffix rolls: >1,000 bases, each a pack item, each roll a known suffix and stat', () => {
   assert.ok(SFX && SFX.names.length > 30 && n(SFX.items) > 1000);
   const bad = Object.entries(SFX.items).filter(([id, rolls]) => !GD.items[id] || rolls.some(([i, st]) => !SFX.names[i] || st.some(([s]) => !GD.stat[s])));
-  assert.strictEqual(bad.length, 0, bad.slice(0, 3).map(([id, rs]) => `${id} ${JSON.stringify(rs)}: ` +
-    rs.map(([r]) => JSON.stringify((GD.items[r] || []).slice(0, 10))).join(' ')).join('; '));
+  assert.strictEqual(bad.length, 0, bad.slice(0, 3).map((x) => x[0]).join(', '));
 });
 
 // ---------------------------------------------------------------- hand-kept rules
