@@ -220,3 +220,10 @@ print(f'parsed {len(out) - 1}, missing/not-an-item {len(missing)}, equip lines n
 # the most common unread lines, so a wording change on endgametools shows in the build log (21 Dec: 705 -> 1616)
 from collections import Counter
 print('equip lines not turned into stats, most common:', json.dumps(Counter(re.sub(r'\d+(\.\d+)?', 'N', l) for l in un).most_common(40)))
+# the vendor prices read, most common names, so a layout change shows here too (28 Dec: "60 Where", "2026 Item ID")
+print('vendor prices read, most common names:', json.dumps(Counter(re.sub(r'^[\d,]+ ', '', b['cost']) for k, v in out.items() if k != '_missing' for b in v.get('vend') or [] if b['cost']).most_common(25)))
+for k in (16768, 16345):                              # temporary: the page's lines after "How to get it" on two such items
+    f = os.path.join(SRC, f'{k}.html')
+    if os.path.exists(f):
+        L = lines_of(open(f, errors='replace').read())
+        print(f'page lines of {k}:', json.dumps(L[L.index('How to get it'):][:70] if 'How to get it' in L else L[:120], ensure_ascii=False))
