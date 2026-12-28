@@ -143,7 +143,7 @@ STOP = ('Bosses and quests from the', 'From the WoW Forever client', 'Where to f
                                        # follow the vendors (they had run into the vendor's price: "60 Where", "2026 Item ID")
 
 
-BADGE = re.compile(r'^(?:(?:PvP|PvE|Raids|Level \d+) )?No\. \d+$')
+BADGE = re.compile(r'^(?:(?:PvP|PvE|Raids|Level\s\d+)\s)?No\.\s\d+$')   # the page writes "No.\u00a01" (no-break space)
 PANEL = {'Is it right for you?', 'Your BiS list', 'Even better', 'Right behind', 'item value', 'Not for your spec.'}
 
 
