@@ -143,6 +143,10 @@ STOP = ('Bosses and quests from the', 'From the WoW Forever client', 'Where to f
                                        # follow the vendors (they had run into the vendor's price: "60 Where", "2026 Item ID")
 
 
+BADGE = re.compile(r'^(?:(?:PvP|PvE|Raids|Level \d+) )?No\. \d+$')
+PANEL = {'Is it right for you?', 'Your BiS list', 'Even better', 'Right behind', 'item value', 'Not for your spec.'}
+
+
 def parse(h):
     L = lines_of(h)
     if 'Item ID' not in L or 'Copied' not in L:
@@ -153,6 +157,12 @@ def parse(h):
     # the page's own notes can sit inside the tooltip block ("Numbers from Wowhead's gear planner for WoW Forever: ...",
     # 21 Dec 2026): the tooltip ends where one starts
     cut = next((k for k, l in enumerate(tip) if l.startswith(STOP)), None)
+    if cut is not None: tip = tip[:cut]
+    # 28 Dec 2026: the page puts a rank badge before the tooltip ("Shadow Priest" / "No. 1", or "Is it right for you?" /
+    # "Not really"), and on an item with no sell price its comparison panel ("Is it right for you?", "Your BiS list",
+    # "Even better", "item value", "+37%") runs on to "How to get it": neither is the item's
+    if len(tip) > 1 and (tip[0] == 'Is it right for you?' or BADGE.match(tip[1])): tip = tip[2:]
+    cut = next((k for k, l in enumerate(tip) if l in PANEL), None)
     if cut is not None: tip = tip[:cut]
     kv = {}
     i = L.index('Item ID')
@@ -224,9 +234,3 @@ from collections import Counter
 print('equip lines not turned into stats, most common:', json.dumps(Counter(re.sub(r'\d+(\.\d+)?', 'N', l) for l in un).most_common(40)))
 # the vendor prices read, most common names, so a layout change shows here too (28 Dec: "60 Where", "2026 Item ID")
 print('vendor prices read, most common names:', json.dumps(Counter(re.sub(r'^[\d,]+ ', '', b['cost']) for k, v in out.items() if k != '_missing' for b in v.get('vend') or [] if b['cost']).most_common(25)))
-for k in (226955, 754, 16768):                       # temporary: the page's lines from the name to "How to get it" (28 Dec layout)
-    f = os.path.join(SRC, f'{k}.html')
-    if os.path.exists(f):
-        L = lines_of(open(f, errors='replace').read())
-        a = max(0, L.index('Copied') - 6) if 'Copied' in L else 0
-        print(f'page head of {k}:', json.dumps(L[a:a + 140], ensure_ascii=False))
