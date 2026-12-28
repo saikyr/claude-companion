@@ -38,8 +38,13 @@
   const char = () => snap().character || {};
   const tipText = (it) => arr(it && it.tip).map((l) => (l && l.l) || '').join('\n');
   const invOf = (it) => INV[it.loc] || ((A.gdItem(it.id) || [])[4]) || 0;
-  // Use / proc / non-stat Equip effects (trinkets, Chance on hit) aren't in the score
-  const EFFECT = /(?:^|\n)(Use: |Chance on hit: |Equip: [^\n]*(\bchance\b|When struck|Has a \d))/i;
+  // Use / proc / non-stat Equip effects (trinkets, Chance on hit) aren't in the score. A rating line ("Equip: Improves
+  // your chance to hit by 1.0%.", crit, dodge, parry, block) is a stat the score counts, unless more follows it
+  // ("This effect is doubled...", "against targets below 20%"); ranged-only and off-hand hit have no stat in the pack, so
+  // they stay effects
+  const RATING = /^Equip: (?:Improves|Increases) your chance to (?:hit(?: with spells)?|get a critical strike(?: with spells| with melee and ranged attacks)?|dodge an attack|parry an attack|block attacks with a shield) by \d+(?:\.\d+)?%\.?$/i;
+  const EFFECT_RX = /^(Use: |Chance on hit: |Equip: .*(\bchance\b|When struck|Has a \d))/i;
+  const EFFECT = { test: (t) => String(t).split('\n').some((l) => EFFECT_RX.test(l) && !RATING.test(l)) };
   const effectOf = (id) => { const mine = A.byId(id); const t = mine ? tipText(mine) : arr((A.gdItem(id) || [])[10]).join('\n'); return EFFECT.test(t); };
   const skill = (name) => { const r = arr(snap().skills).find((x) => x && x.name === name); return r ? r.rank : 0; };
 

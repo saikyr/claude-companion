@@ -52,6 +52,10 @@ check(len(b3) < 3 or (dict(map(tuple, b3[2])) == {45: 18} and b4[2] == []), f'se
 check(st(17710).get(41) == 116 and st(17710).get(42) == 38 and st(17710).get(43) == 2 and st(17710).get(5) == 11,
       f'Charstone Dirk stats {st(17710)}')
 check(it['17710'][11] == 'e', 'Charstone Dirk tooltip comes from endgametools')
+# endgametools' page around the tooltip is not the item's (28 Dec 2026: a rank badge above it, a comparison panel below)
+bad = [(k, l) for k, r in it.items() if len(r) > 10 and isinstance(r[10], list) for l in r[10]
+       if re.match(r'^(?:Better\sthan\s)?No\.\s\d+$', l) or re.match(r'^(?:Level\s\d+|Pre-raid|Raids)(?:\s·\sPvP)?$', l) or l in ('Is it right for you?', 'Your BiS list', 'item value', 'Even better')]
+check(not bad, f"no tooltip holds the page's rank badge or comparison panel ({len(bad)}, e.g. {bad[:3]})")
 # Forever's client writes its hit rating as "Improves your chance to hit by 1.0%" since Dec 2026: read back as
 # 10 hit rating, which counts for spells (22403, a Shadow BiS pick in test/web/bis-lists.test.js: Diana's Pearl Necklace,
 # named Nacreous Shell Necklace by the sources since 21 Dec, as the newer clients name it)
@@ -159,6 +163,8 @@ check(len(ben) > 9 and ben[8] == "240 Merchant's Favor" and ben[9] == ['Durotar 
 VR = [r for lst in (G.get('vend') or {}).values() for r in lst]
 bad = [r[8] for r in VR if len(r) > 8 and r[8] and re.search(r' (Requires|Enchanting|Cooking|Alchemy|Blacksmithing|Leatherworking|Tailoring|Engineering|First Aid|Fishing)$', r[8])]
 check(not bad, f"a vendor's price is the price only, not the profession or Requires after it ({len(bad)}, e.g. {bad[:3]})")
+bad = [r[8] for r in VR if len(r) > 8 and r[8] and re.search(r' (Where|Item ID|From|Keep)\b', r[8])]
+check(not bad, f"a vendor's price is never the page's next heading ({len(bad)}, e.g. {bad[:3]}; 28 Dec: \"60 Where\", \"2026 Item ID\")")
 check(n(r for r in VR if len(r) > 8 and r[8]) > 20, f">20 vendor rows with a cost besides gold (got {n(r for r in VR if len(r) > 8 and r[8])})")
 
 # ---------------------------------------------------------------- 4. the player's own game data

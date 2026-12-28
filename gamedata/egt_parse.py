@@ -138,7 +138,14 @@ def vendors(lines):
 
 STOP = ('Bosses and quests from the', 'From the WoW Forever client', 'Where to find it', 'Keep going',
         'In the BiS list of', 'Worth getting on the leveling route', 'Numbers from', 'Which one:',
-        'Where it comes from, after', 'Who gives it, and where')   # endgametools' page layout of 22 Nov 2026
+        'Where it comes from', 'Who gives it, and where',          # endgametools' page layout of 22 Nov 2026
+        'Item ID', 'Sell price')       # 28 Dec 2026: "Where it comes from: as of November 22, 2026", then the Item ID block,
+                                       # follow the vendors (they had run into the vendor's price: "60 Where", "2026 Item ID")
+
+
+BADGE = re.compile(r'^(?:Better\sthan\s)?No\.\s\d+$')     # the page writes "No.\u00a01" (no-break space)
+BADGE_FOR = re.compile(r'^(?:Level\s\d+|Pre-raid|Raids|PvP|PvE)(?:\s·\s(?:PvP|PvE))*$')   # the line under it: where it ranks
+PANEL = {'Is it right for you?', 'Your BiS list', 'Even better', 'Right behind', 'item value', 'Not for your spec.'}
 
 
 def parse(h):
@@ -151,6 +158,19 @@ def parse(h):
     # the page's own notes can sit inside the tooltip block ("Numbers from Wowhead's gear planner for WoW Forever: ...",
     # 21 Dec 2026): the tooltip ends where one starts
     cut = next((k for k, l in enumerate(tip) if l.startswith(STOP)), None)
+    if cut is not None: tip = tip[:cut]
+    # 28 Dec 2026: the page puts a rank badge before the tooltip ("Shadow Priest" / "No. 1", or "Is it right for you?" /
+    # "Not really"), and on an item with no sell price its comparison panel ("Is it right for you?", "Your BiS list",
+    # "Even better", "item value", "+37%") runs on to "How to get it": neither is the item's
+    # the badge is "No. N" at line 0 or 1: after a spec ("Shadow Priest") or a count of more specs ("+2"), and over the
+    # list it ranks in ("Level 29", "Pre-raid", "Raids · PvP")
+    if len(tip) > 1 and tip[0] == 'Is it right for you?': tip = tip[2:]
+    else:
+        k = next((k for k in (0, 1) if k < len(tip) and BADGE.match(tip[k])), None)
+        if k is not None:
+            tip = tip[k + 1:]
+            if tip and BADGE_FOR.match(tip[0]): tip = tip[1:]
+    cut = next((k for k, l in enumerate(tip) if l in PANEL), None)
     if cut is not None: tip = tip[:cut]
     kv = {}
     i = L.index('Item ID')
@@ -220,3 +240,5 @@ print(f'parsed {len(out) - 1}, missing/not-an-item {len(missing)}, equip lines n
 # the most common unread lines, so a wording change on endgametools shows in the build log (21 Dec: 705 -> 1616)
 from collections import Counter
 print('equip lines not turned into stats, most common:', json.dumps(Counter(re.sub(r'\d+(\.\d+)?', 'N', l) for l in un).most_common(40)))
+# the vendor prices read, most common names, so a layout change shows here too (28 Dec: "60 Where", "2026 Item ID")
+print('vendor prices read, most common names:', json.dumps(Counter(re.sub(r'^[\d,]+ ', '', b['cost']) for k, v in out.items() if k != '_missing' for b in v.get('vend') or [] if b['cost']).most_common(25)))
