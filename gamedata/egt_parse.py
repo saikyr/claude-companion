@@ -224,3 +224,9 @@ from collections import Counter
 print('equip lines not turned into stats, most common:', json.dumps(Counter(re.sub(r'\d+(\.\d+)?', 'N', l) for l in un).most_common(40)))
 # the vendor prices read, most common names, so a layout change shows here too (28 Dec: "60 Where", "2026 Item ID")
 print('vendor prices read, most common names:', json.dumps(Counter(re.sub(r'^[\d,]+ ', '', b['cost']) for k, v in out.items() if k != '_missing' for b in v.get('vend') or [] if b['cost']).most_common(25)))
+for k in (226955, 754, 16768):                       # temporary: the page's lines from the name to "How to get it" (28 Dec layout)
+    f = os.path.join(SRC, f'{k}.html')
+    if os.path.exists(f):
+        L = lines_of(open(f, errors='replace').read())
+        a = max(0, L.index('Copied') - 6) if 'Copied' in L else 0
+        print(f'page head of {k}:', json.dumps(L[a:a + 140], ensure_ascii=False))
