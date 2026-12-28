@@ -143,7 +143,8 @@ STOP = ('Bosses and quests from the', 'From the WoW Forever client', 'Where to f
                                        # follow the vendors (they had run into the vendor's price: "60 Where", "2026 Item ID")
 
 
-BADGE = re.compile(r'^(?:(?:PvP|PvE|Raids|Level\s\d+)\s)?No\.\s\d+$')   # the page writes "No.\u00a01" (no-break space)
+BADGE = re.compile(r'^(?:Better\sthan\s)?No\.\s\d+$')     # the page writes "No.\u00a01" (no-break space)
+BADGE_FOR = re.compile(r'^(?:Level\s\d+|Pre-raid|Raids|PvP|PvE)(?:\s·\s(?:PvP|PvE))*$')   # the line under it: where it ranks
 PANEL = {'Is it right for you?', 'Your BiS list', 'Even better', 'Right behind', 'item value', 'Not for your spec.'}
 
 
@@ -161,7 +162,14 @@ def parse(h):
     # 28 Dec 2026: the page puts a rank badge before the tooltip ("Shadow Priest" / "No. 1", or "Is it right for you?" /
     # "Not really"), and on an item with no sell price its comparison panel ("Is it right for you?", "Your BiS list",
     # "Even better", "item value", "+37%") runs on to "How to get it": neither is the item's
-    if len(tip) > 1 and (tip[0] == 'Is it right for you?' or BADGE.match(tip[1])): tip = tip[2:]
+    # the badge is "No. N" at line 0 or 1: after a spec ("Shadow Priest") or a count of more specs ("+2"), and over the
+    # list it ranks in ("Level 29", "Pre-raid", "Raids · PvP")
+    if len(tip) > 1 and tip[0] == 'Is it right for you?': tip = tip[2:]
+    else:
+        k = next((k for k in (0, 1) if k < len(tip) and BADGE.match(tip[k])), None)
+        if k is not None:
+            tip = tip[k + 1:]
+            if tip and BADGE_FOR.match(tip[0]): tip = tip[1:]
     cut = next((k for k, l in enumerate(tip) if l in PANEL), None)
     if cut is not None: tip = tip[:cut]
     kv = {}
