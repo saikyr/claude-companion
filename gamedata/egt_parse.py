@@ -138,7 +138,9 @@ def vendors(lines):
 
 STOP = ('Bosses and quests from the', 'From the WoW Forever client', 'Where to find it', 'Keep going',
         'In the BiS list of', 'Worth getting on the leveling route', 'Numbers from', 'Which one:',
-        'Where it comes from, after', 'Who gives it, and where')   # endgametools' page layout of 22 Nov 2026
+        'Where it comes from', 'Who gives it, and where',          # endgametools' page layout of 22 Nov 2026
+        'Item ID', 'Sell price')       # 28 Dec 2026: "Where it comes from: as of November 22, 2026", then the Item ID block,
+                                       # follow the vendors (they had run into the vendor's price: "60 Where", "2026 Item ID")
 
 
 def parse(h):
@@ -222,8 +224,3 @@ from collections import Counter
 print('equip lines not turned into stats, most common:', json.dumps(Counter(re.sub(r'\d+(\.\d+)?', 'N', l) for l in un).most_common(40)))
 # the vendor prices read, most common names, so a layout change shows here too (28 Dec: "60 Where", "2026 Item ID")
 print('vendor prices read, most common names:', json.dumps(Counter(re.sub(r'^[\d,]+ ', '', b['cost']) for k, v in out.items() if k != '_missing' for b in v.get('vend') or [] if b['cost']).most_common(25)))
-for k in (16768, 16345):                              # temporary: the page's lines after "How to get it" on two such items
-    f = os.path.join(SRC, f'{k}.html')
-    if os.path.exists(f):
-        L = lines_of(open(f, errors='replace').read())
-        print(f'page lines of {k}:', json.dumps(L[L.index('How to get it'):][:70] if 'How to get it' in L else L[:120], ensure_ascii=False))
